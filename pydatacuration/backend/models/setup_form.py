@@ -16,7 +16,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
 
-from pydatacuration.backend.models.app_settings import get_app_settings
+from pydatacuration.backend.models.app_settings import get_pid_patterns
 from pydatacuration.backend.models.directory_defaults import MainDir
 from pydatacuration.backend.models.directory_defaults import ResDir
 from pydatacuration.i18n import t
@@ -61,7 +61,7 @@ class SetupBase(BaseModel):
     @classmethod
     def validate_pid(cls, value: str) -> str:
         """Validate the PID against the PID_PATTERNS setting, as loaded at startup."""
-        return validate_pid(value, get_app_settings().pid_patterns)
+        return validate_pid(value, get_pid_patterns())
 
 
 class SetupForm(SetupBase, MainDir, ResDir):

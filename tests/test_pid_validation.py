@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from pydatacuration.backend import api
 from pydatacuration.backend.models.app_settings import AppSettings
-from pydatacuration.backend.models.app_settings import get_app_settings
+from pydatacuration.backend.models.app_settings import get_pid_patterns
 from pydatacuration.backend.models.setup_form import SetupDefaults
 from pydatacuration.backend.models.setup_form import SetupForm
 from pydatacuration.backend.services.db_writer import write_project_metadata_to_db
@@ -158,18 +158,30 @@ def test_documented_env_example_should_load_through_uv_env_file(documented_env_f
 @pytest.fixture(autouse=True)
 def fresh_app_settings() -> Iterator[None]:
     """Clear the shared settings snapshot around each test, so environment changes in a test take effect."""
-    get_app_settings.cache_clear()
+    get_pid_patterns.cache_clear()
     yield
-    get_app_settings.cache_clear()
+    get_pid_patterns.cache_clear()
 
 
 def test_setup_form_should_use_pid_patterns_from_startup(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that the backend keeps the PID patterns loaded at startup, as the page does, after the setting changes."""
     monkeypatch.setenv('PID_PATTERNS', json.dumps(DEFAULT_PID_PATTERNS))
-    get_app_settings()
+    get_pid_patterns()
     monkeypatch.setenv('PID_PATTERNS', r'["perma:\\S+"]')
 
     assert SetupForm(project_number='CUR-1', pid='doi:10.5072/FK2/ABC').pid == 'doi:10.5072/FK2/ABC'
+
+
+def test_setup_form_should_validate_pid_without_default_work_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test that checking the PID doesn't need ./workdir when the form is given its own directories."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('PID_PATTERNS', json.dumps(DEFAULT_PID_PATTERNS))
+
+    form = SetupForm(project_number='CUR-1', pid='doi:10.5072/FK2/ABC', main_dir=tmp_path, res_dir=tmp_path)
+
+    assert form.pid == 'doi:10.5072/FK2/ABC'
 
 
 @pytest.fixture
@@ -191,7 +203,7 @@ def test_new_dataset_page_should_load_with_blank_pid_prefill(new_dataset_page: M
 
 def test_new_dataset_page_should_share_settings_with_backend(new_dataset_page: ModuleType) -> None:
     """Test that /new checks PIDs against the same settings snapshot as the backend validator."""
-    assert new_dataset_page.app_settings is get_app_settings()
+    assert new_dataset_page.pid_patterns is get_pid_patterns()
 
 
 @pytest.mark.parametrize('pid_kwargs', [{'pid': ''}, {}], ids=['blank', 'omitted'])

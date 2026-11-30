@@ -26,8 +26,8 @@ allowed_logging_levels = Literal[
 ]
 
 
-class AppSettings(BaseSettings, DirectoryDefaults):
-    """Application runtime settings."""
+class PidSettings(BaseSettings):
+    """The PID settings, kept apart so checking a PID doesn't need the app's directories to exist."""
 
     model_config = SettingsConfigDict(
         env_file='.env',
@@ -35,6 +35,36 @@ class AppSettings(BaseSettings, DirectoryDefaults):
         case_sensitive=False,
         extra='ignore',
     )
+
+    pid_patterns: list[str] = Field(
+        DEFAULT_PID_PATTERNS,
+        description='Regular expressions for accepted dataset PIDs, as a JSON list. A PID is accepted if it fully '
+        'matches any of them, ignoring case. The default accepts DOIs and Handles.',
+    )
+
+    @field_validator('pid_patterns')
+    @classmethod
+    def validate_pid_patterns(cls, v: list[str]) -> list[str]:
+        """Validate that every PID pattern is a valid regular expression.
+
+        Args:
+            v (list[str]): The patterns to validate.
+
+        Returns:
+            list[str]: The validated patterns.
+
+        """
+        for pattern in v:
+            try:
+                re.compile(pattern)
+            except re.error as e:
+                msg = f'Invalid PID pattern {pattern!r}: {e}'
+                raise ValueError(msg) from e
+        return v
+
+
+class AppSettings(PidSettings, DirectoryDefaults):
+    """Application runtime settings."""
 
     app_port: int = Field(9005, description='The port number for the NiceGUI app to listen on.')
     app_title: str = Field('Dataverse Curation Review Tool', description='The title of the NiceGUI app.')
@@ -46,12 +76,6 @@ class AppSettings(BaseSettings, DirectoryDefaults):
         'en',
         description='The language of the text in the app, e.g. en. Must match a file in pydatacuration/locales/, '
         'e.g. en.yaml.',
-    )
-
-    pid_patterns: list[str] = Field(
-        DEFAULT_PID_PATTERNS,
-        description='Regular expressions for accepted dataset PIDs, as a JSON list. A PID is accepted if it fully '
-        'matches any of them, ignoring case. The default accepts DOIs and Handles.',
     )
 
     @field_validator('log_level', mode='before')
@@ -89,32 +113,12 @@ class AppSettings(BaseSettings, DirectoryDefaults):
             raise ValueError(msg)
         return v
 
-    @field_validator('pid_patterns')
-    @classmethod
-    def validate_pid_patterns(cls, v: list[str]) -> list[str]:
-        """Validate that every PID pattern is a valid regular expression.
-
-        Args:
-            v (list[str]): The patterns to validate.
-
-        Returns:
-            list[str]: The validated patterns.
-
-        """
-        for pattern in v:
-            try:
-                re.compile(pattern)
-            except re.error as e:
-                msg = f'Invalid PID pattern {pattern!r}: {e}'
-                raise ValueError(msg) from e
-        return v
-
 
 @cache
-def get_app_settings() -> AppSettings:
-    """Return the settings loaded on first use, shared by the pages and the backend.
+def get_pid_patterns() -> list[str]:
+    """Return the PID patterns loaded on first use, shared by the /new page and the backend.
 
     Returns:
-        AppSettings: The application settings.
+        list[str]: The accepted PID patterns.
     """
-    return AppSettings()
+    return PidSettings().pid_patterns

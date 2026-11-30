@@ -7,7 +7,8 @@ from urllib.parse import quote
 
 from nicegui import ui
 
-from pydatacuration.backend.models.app_settings import get_app_settings
+from pydatacuration.backend.models.app_settings import AppSettings
+from pydatacuration.backend.models.app_settings import get_pid_patterns
 from pydatacuration.backend.models.setup_form import SetupDefaults
 from pydatacuration.backend.models.setup_form import SetupForm
 from pydatacuration.backend.models.setup_form import validate_setup_form_input
@@ -31,7 +32,8 @@ from pydatacuration.frontend.styles import apply_pdc_styles
 from pydatacuration.i18n import t
 
 
-app_settings = get_app_settings()  # The same settings snapshot the backend checks submitted PIDs against
+app_settings = AppSettings()
+pid_patterns = get_pid_patterns()  # The same snapshot the backend checks submitted PIDs against
 setup_defaults = SetupDefaults()
 # Prefill values only: the PID may be blank here, so it isn't validated as a submission.
 default_form = SetupForm.model_construct(**setup_defaults.model_dump(), main_dir=app_settings.main_dir)
@@ -170,7 +172,7 @@ async def new_dataset_page() -> None:  # noqa: PLR0914
                 form_data=form_data,
                 key='pid',
                 placeholder=t('setup.pid_placeholder'),
-                validation=lambda v: pid_rule(v, app_settings.pid_patterns),
+                validation=lambda v: pid_rule(v, pid_patterns),
                 helper_text=t('setup.pid_helper'),
             )
 
