@@ -21,6 +21,28 @@ See [loguru's documentation on severity levels](https://loguru.readthedocs.io/en
 | `ERROR` | Errors that affect functionality |
 | `CRITICAL` | Severe errors, application may not continue |
 
+### `PID_PATTERNS` values
+`PID_PATTERNS` sets which dataset PIDs the new dataset form accepts. It's a JSON list of [Python regular expressions](https://docs.python.org/3/library/re.html#regular-expression-syntax). A PID is accepted if it matches the whole of any pattern, ignoring case, so you don't need `^` or `$`. The app won't start if a pattern isn't a valid regular expression.
+
+The default accepts DOIs and Handles:
+
+| Pattern | Accepts | Example |
+|---|---|---|
+| `doi:10\.[0-9]+(?:\.[0-9]+)*/\S+` | DOIs ([ISO 26324](https://www.doi.org/doi-handbook/html/index.html)) | `doi:10.80240/FK2/FCZB4A` |
+| `hdl:[0-9]+(?:\.[0-9]+)*/\S+` | Handles ([RFC 3650](https://www.rfc-editor.org/rfc/rfc3650)) | `hdl:1902.1/12345` |
+
+To accept another kind of PID, such as a Dataverse [PermaLink](https://guides.dataverse.org/en/latest/installation/config.html#permalinks), set the full list, including the default patterns you want to keep. In `.env`, put the whole list in double quotes, and escape it twice: once for the `.env` file and once for JSON.
+
+- Write each `"` in the list as `\"`.
+- Write each `\` in a pattern as `\\\\`. For example, `\S` becomes `\\\\S`.
+
+```dotenv
+PID_PATTERNS="[\"doi:10\\\\.[0-9]+(?:\\\\.[0-9]+)*/\\\\S+\", \"hdl:[0-9]+(?:\\\\.[0-9]+)*/\\\\S+\", \"perma:ABC-\\\\S+\"]"
+```
+
+> [!WARNING]
+> Without the outer double quotes, `uv run --env-file .env` can't read the line. It skips `PID_PATTERNS` and every setting after it in the file.
+
 ## Database
 
 The table below is generated from the [`DBSettings` model]({{ repo_blob }}/pydatacuration/db/settings.py), and its names map to environment variables the same way. DuckDB is the default and needs no settings. The `POSTGRES_*` and `DATABASE_URL` settings are only used when `DB_TYPE=postgresql`.

@@ -8,6 +8,7 @@ from urllib.parse import quote
 from nicegui import ui
 
 from pydatacuration.backend.models.app_settings import AppSettings
+from pydatacuration.backend.models.app_settings import get_pid_patterns
 from pydatacuration.backend.models.setup_form import SetupDefaults
 from pydatacuration.backend.models.setup_form import SetupForm
 from pydatacuration.backend.models.setup_form import validate_setup_form_input
@@ -15,6 +16,7 @@ from pydatacuration.backend.services.curation import run_curation
 from pydatacuration.exceptions import DirectoryExistsError
 from pydatacuration.exceptions import describe_error
 from pydatacuration.frontend.helpers import create_checklist_select
+from pydatacuration.frontend.helpers import pid_rule
 from pydatacuration.frontend.helpers import project_number_rule
 from pydatacuration.frontend.reusable_elements import action_button
 
@@ -31,8 +33,10 @@ from pydatacuration.i18n import t
 
 
 app_settings = AppSettings()
+pid_patterns = get_pid_patterns()  # The same snapshot the backend checks submitted PIDs against
 setup_defaults = SetupDefaults()
-default_form = SetupForm(**setup_defaults.model_dump(), main_dir=app_settings.main_dir)
+# Prefill values only: the PID may be blank here, so it isn't validated as a submission.
+default_form = SetupForm.model_construct(**setup_defaults.model_dump(), main_dir=app_settings.main_dir)
 RES_DIR = Path(app_settings.res_dir)
 
 
@@ -168,7 +172,7 @@ async def new_dataset_page() -> None:  # noqa: PLR0914
                 form_data=form_data,
                 key='pid',
                 placeholder=t('setup.pid_placeholder'),
-                validation=validate_setup_form_input(SetupForm, 'pid', required=True),
+                validation=lambda v: pid_rule(v, pid_patterns),
                 helper_text=t('setup.pid_helper'),
             )
 

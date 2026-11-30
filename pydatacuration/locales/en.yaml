@@ -47,6 +47,7 @@ setup:
   pid_label: "Dataset PID *"
   pid_placeholder: "doi:10.5683/SP2/... or hdl:1902.1/..."
   pid_helper: "Persistent identifier for the dataset (DOI or Handle)"
+  pid_invalid: "Enter a PID in an accepted format, e.g. doi:10.5683/SP2/ABC123 or hdl:1902.1/12345"
   base_url_label: "Dataverse Base URL *"
   base_url_placeholder: "https://demo.borealisdata.ca/"
   base_url_helper: "Base URL of the Dataverse installation (e.g., https://demo.borealisdata.ca/)"

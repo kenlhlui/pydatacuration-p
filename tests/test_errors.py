@@ -141,7 +141,7 @@ def test_dataset_access_error_should_not_include_underlying_exception_text(monke
 def test_directory_exists_error_should_carry_project_number(tmp_path):
     (tmp_path / 'projects' / 'CUR-1').mkdir(parents=True)
     with pytest.raises(DirectoryExistsError) as exc_info:
-        curation.init_curation(SetupForm(project_number='CUR-1', main_dir=tmp_path))
+        curation.init_curation(SetupForm(pid='doi:10.1/X', project_number='CUR-1', main_dir=tmp_path))
     assert exc_info.value.params == {'project_number': 'CUR-1'}
 
 
@@ -153,7 +153,7 @@ def test_directory_exists_error_should_carry_project_number(tmp_path):
 def test_init_curation_should_not_log_project_exists_error_itself(tmp_path, error_log_messages):
     (tmp_path / 'projects' / 'CUR-1').mkdir(parents=True)
     with pytest.raises(DirectoryExistsError):
-        curation.init_curation(SetupForm(project_number='CUR-1', main_dir=tmp_path))
+        curation.init_curation(SetupForm(pid='doi:10.1/X', project_number='CUR-1', main_dir=tmp_path))
     assert error_log_messages == []
 
 
@@ -213,7 +213,7 @@ def _client(monkeypatch, exc: Exception) -> TestClient:
     ],
 )
 def test_run_curation_endpoint_should_return_status_code_for_error(monkeypatch, exc, status_code):
-    response = _client(monkeypatch, exc).post('/run-curation', json={'project_number': 'CUR-1'})
+    response = _client(monkeypatch, exc).post('/run-curation', json={'pid': 'doi:10.1/X', 'project_number': 'CUR-1'})
     assert response.status_code == status_code
 
 
@@ -222,12 +222,14 @@ def test_run_curation_endpoint_should_return_status_code_for_error(monkeypatch, 
     [DatasetAccessError(SECRET_DETAIL), RuntimeError(SECRET_DETAIL)],
 )
 def test_run_curation_endpoint_should_not_return_exception_text(monkeypatch, exc):
-    response = _client(monkeypatch, exc).post('/run-curation', json={'project_number': 'CUR-1'})
+    response = _client(monkeypatch, exc).post('/run-curation', json={'pid': 'doi:10.1/X', 'project_number': 'CUR-1'})
     assert SECRET_DETAIL not in response.json()['detail']
 
 
 def test_run_curation_endpoint_should_return_reference_id(monkeypatch):
-    response = _client(monkeypatch, RuntimeError(SECRET_DETAIL)).post('/run-curation', json={'project_number': 'CUR-1'})
+    response = _client(monkeypatch, RuntimeError(SECRET_DETAIL)).post(
+        '/run-curation', json={'pid': 'doi:10.1/X', 'project_number': 'CUR-1'}
+    )
     assert REFERENCE.search(response.json()['detail'])
 
 
