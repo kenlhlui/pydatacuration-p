@@ -258,6 +258,30 @@ def validate_project_number(value: str) -> str:
     return value
 
 
+# DOI (ISO 26324): "10." + registrant code, which may have dot-separated parts, then "/" + any suffix.
+# Handle (RFC 3650): numeric naming authority with dot-separated parts, then "/" + any local name.
+DEFAULT_PID_PATTERNS: list[str] = [
+    r'doi:10\.[0-9]+(?:\.[0-9]+)*/\S+',
+    r'hdl:[0-9]+(?:\.[0-9]+)*/\S+',
+]
+
+
+def validate_pid(value: str, patterns: list[str]) -> str:
+    """Validate that a PID fully matches at least one pattern, ignoring case. An empty value passes.
+
+    Args:
+        value (str): The PID to validate.
+        patterns (list[str]): Regular expressions the PID may match.
+
+    Returns:
+        str: The validated PID.
+    """
+    if value and not any(re.fullmatch(pattern, value, re.IGNORECASE) for pattern in patterns):
+        msg = t('setup.pid_invalid')
+        raise ValueError(msg)
+    return value
+
+
 def in_wsl() -> bool:
     """Return whether the code is running in Windows Subsystem for Linux.
 

@@ -20,6 +20,7 @@ from pydatacuration.frontend.reusable_elements import action_button
 from pydatacuration.i18n import t
 from pydatacuration.services.exporter import Exporter
 from pydatacuration.utils.directory_manager import DirectoryManager
+from pydatacuration.utils.utils import validate_pid
 from pydatacuration.utils.utils import validate_project_number
 
 
@@ -507,6 +508,28 @@ def project_number_rule(v: str) -> str | None:
         return t('common.required_field')
     try:
         validate_project_number(v)
+        return None
+    except ValueError as e:
+        return str(e)
+
+
+def pid_rule(v: str, patterns: list[str]) -> str | None:
+    """Validate PID input for NiceGUI forms.
+
+     - Must not be empty
+     - Must match one of the patterns (validated by validate_pid)
+
+    Args:
+        v (str): The PID input value.
+        patterns (list[str]): The accepted PID patterns, from the PID_PATTERNS setting.
+
+    Returns:
+        str | None: An error message if validation fails, or None if validation passes.
+    """
+    if not v:
+        return t('common.required_field')
+    try:
+        validate_pid(v, patterns)
         return None
     except ValueError as e:
         return str(e)

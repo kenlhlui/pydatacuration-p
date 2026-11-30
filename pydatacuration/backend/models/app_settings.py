@@ -1,5 +1,6 @@
 """The base application settings."""
 
+import re
 from typing import Literal
 from typing import get_args
 
@@ -10,6 +11,7 @@ from pydantic_settings import SettingsConfigDict
 
 from pydatacuration.backend.models.directory_defaults import DirectoryDefaults
 from pydatacuration.i18n import available_locales
+from pydatacuration.utils.utils import DEFAULT_PID_PATTERNS
 
 
 allowed_logging_levels = Literal[
@@ -45,6 +47,12 @@ class AppSettings(BaseSettings, DirectoryDefaults):
         'e.g. en.yaml.',
     )
 
+    pid_patterns: list[str] = Field(
+        DEFAULT_PID_PATTERNS,
+        description='Regular expressions for accepted dataset PIDs, as a JSON list. A PID is accepted if it fully '
+        'matches any of them, ignoring case. The default accepts DOIs and Handles.',
+    )
+
     @field_validator('log_level', mode='before')
     def validate_log_level(cls, v: str) -> str:
         """Validate that the log level is one of the allowed values.
@@ -78,4 +86,24 @@ class AppSettings(BaseSettings, DirectoryDefaults):
         if v not in available_locales():
             msg = f'Invalid locale: {v}. Available: {", ".join(available_locales())}'
             raise ValueError(msg)
+        return v
+
+    @field_validator('pid_patterns')
+    @classmethod
+    def validate_pid_patterns(cls, v: list[str]) -> list[str]:
+        """Validate that every PID pattern is a valid regular expression.
+
+        Args:
+            v (list[str]): The patterns to validate.
+
+        Returns:
+            list[str]: The validated patterns.
+
+        """
+        for pattern in v:
+            try:
+                re.compile(pattern)
+            except re.error as e:
+                msg = f'Invalid PID pattern {pattern!r}: {e}'
+                raise ValueError(msg) from e
         return v

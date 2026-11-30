@@ -16,9 +16,11 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
 
+from pydatacuration.backend.models.app_settings import AppSettings
 from pydatacuration.backend.models.directory_defaults import MainDir
 from pydatacuration.backend.models.directory_defaults import ResDir
 from pydatacuration.i18n import t
+from pydatacuration.utils.utils import validate_pid
 from pydatacuration.utils.utils import validate_project_number
 
 
@@ -55,9 +57,17 @@ class SetupBase(BaseModel):
         """Validate the project number format."""
         return validate_project_number(value)
 
+    @field_validator('pid')
+    @classmethod
+    def validate_pid(cls, value: str) -> str:
+        """Validate the PID against the PID_PATTERNS setting."""
+        return validate_pid(value, AppSettings().pid_patterns)
+
 
 class SetupForm(SetupBase, MainDir, ResDir):
     """Setup form payload."""
+
+    pid: str = Field(min_length=1, description='Dataset persistent identifier, e.g. doi:10.80240/FK2/FCZB4A.')
 
     @field_serializer('base_url')
     def serialize_base_url(self, v: HttpUrl | None) -> str | None:  # noqa: PLR6301
