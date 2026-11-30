@@ -12,9 +12,9 @@ Restart instructions
 To restart the U of T Dataverse Curation Tool on a Windows local machine, follow the steps below:
 
 ## Steps
-1. Open a PowerShell terminal.
+1. Open the Terminal app, which by default is the Windows PowerShell. The path should be similar to `C:\Users\<your_username>`, and should NOT be `C:\WINDOWS\system32`.
       
-      ![Open PowerShell](assets/images/open-ps.gif){ width="800" }
+      ![Open PowerShell](assets/images/open-terminal.gif){ width="800" }
 
 2. Type (or copy and paste) the following command to change your terminal's directory to the *pydatacuration-p* folder:
    ```powershell
