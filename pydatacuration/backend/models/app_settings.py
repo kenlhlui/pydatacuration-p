@@ -1,6 +1,7 @@
 """The base application settings."""
 
 import re
+from functools import cache
 from typing import Literal
 from typing import get_args
 
@@ -107,3 +108,13 @@ class AppSettings(BaseSettings, DirectoryDefaults):
                 msg = f'Invalid PID pattern {pattern!r}: {e}'
                 raise ValueError(msg) from e
         return v
+
+
+@cache
+def get_app_settings() -> AppSettings:
+    """Return the settings loaded on first use, shared by the pages and the backend.
+
+    Returns:
+        AppSettings: The application settings.
+    """
+    return AppSettings()

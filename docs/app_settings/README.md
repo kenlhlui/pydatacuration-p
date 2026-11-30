@@ -31,11 +31,17 @@ The default accepts DOIs and Handles:
 | `doi:10\.[0-9]+(?:\.[0-9]+)*/\S+` | DOIs ([ISO 26324](https://www.doi.org/doi-handbook/html/index.html)) | `doi:10.80240/FK2/FCZB4A` |
 | `hdl:[0-9]+(?:\.[0-9]+)*/\S+` | Handles ([RFC 3650](https://www.rfc-editor.org/rfc/rfc3650)) | `hdl:1902.1/12345` |
 
-To accept another kind of PID, such as a Dataverse [PermaLink](https://guides.dataverse.org/en/latest/installation/config.html#permalinks), set the full list, including the default patterns you want to keep. In JSON, every backslash must be doubled. Don't put quotes around the value: inside quotes, the `.env` parser removes one backslash of each pair, and the JSON can't be read.
+To accept another kind of PID, such as a Dataverse [PermaLink](https://guides.dataverse.org/en/latest/installation/config.html#permalinks), set the full list, including the default patterns you want to keep. In `.env`, put the whole list in double quotes, and escape it twice: once for the `.env` file and once for JSON.
+
+- Write each `"` in the list as `\"`.
+- Write each `\` in a pattern as `\\\\`. For example, `\S` becomes `\\\\S`.
 
 ```dotenv
-PID_PATTERNS=["doi:10\\.[0-9]+(?:\\.[0-9]+)*/\\S+", "hdl:[0-9]+(?:\\.[0-9]+)*/\\S+", "perma:ABC-\\S+"]
+PID_PATTERNS="[\"doi:10\\\\.[0-9]+(?:\\\\.[0-9]+)*/\\\\S+\", \"hdl:[0-9]+(?:\\\\.[0-9]+)*/\\\\S+\", \"perma:ABC-\\\\S+\"]"
 ```
+
+> [!WARNING]
+> Without the outer double quotes, `uv run --env-file .env` can't read the line. It skips `PID_PATTERNS` and every setting after it in the file.
 
 ## Database
 

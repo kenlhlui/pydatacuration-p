@@ -1,9 +1,15 @@
 """Test the PID format check (utils/utils.py, backend/models, frontend/helpers.py)."""
 
+import importlib
 import json
 import re
+import shutil
+import subprocess
+import sys
+from collections.abc import Iterator
 from http import HTTPStatus
 from pathlib import Path
+from types import ModuleType
 from types import SimpleNamespace
 
 import pytest
@@ -13,11 +19,13 @@ from pydantic import ValidationError
 
 from pydatacuration.backend import api
 from pydatacuration.backend.models.app_settings import AppSettings
+from pydatacuration.backend.models.app_settings import get_app_settings
 from pydatacuration.backend.models.setup_form import SetupDefaults
 from pydatacuration.backend.models.setup_form import SetupForm
 from pydatacuration.backend.services.db_writer import write_project_metadata_to_db
 from pydatacuration.db import get_database
 from pydatacuration.frontend.helpers import pid_rule
+from pydatacuration.frontend.pages import new_dataset
 from pydatacuration.i18n import t
 from pydatacuration.utils.utils import DEFAULT_PID_PATTERNS
 from pydatacuration.utils.utils import validate_pid
@@ -108,14 +116,82 @@ def test_pid_rule_should_return_form_message(value: str, expected: str | None) -
     assert pid_rule(value, DEFAULT_PID_PATTERNS) == expected
 
 
-def test_documented_env_example_should_load_pid_patterns(tmp_path: Path) -> None:
-    """Test that the PID_PATTERNS line in docs/app_settings/README.md loads through the .env parser."""
+DOCUMENTED_PID_PATTERNS = [*DEFAULT_PID_PATTERNS, r'perma:ABC-\S+']
+
+
+@pytest.fixture
+def documented_env_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Write the PID_PATTERNS line from docs/app_settings/README.md to a .env file, with no inherited value.
+
+    Returns:
+        Path: The .env file.
+    """
+    monkeypatch.delenv('PID_PATTERNS', raising=False)
     readme = Path(__file__).parents[1] / 'docs' / 'app_settings' / 'README.md'
     line = next(x for x in readme.read_text(encoding='utf-8').splitlines() if x.startswith('PID_PATTERNS='))
     env_file = tmp_path / '.env'
     env_file.write_text(line + '\n', encoding='utf-8')
+    return env_file
 
-    assert AppSettings(_env_file=env_file).pid_patterns == [*DEFAULT_PID_PATTERNS, r'perma:ABC-\S+']
+
+def test_documented_env_example_should_load_through_app_settings(documented_env_file: Path) -> None:
+    """Test that the documented example loads when the app reads .env itself."""
+    assert AppSettings(_env_file=documented_env_file).pid_patterns == DOCUMENTED_PID_PATTERNS
+
+
+@pytest.mark.skipif(shutil.which('uv') is None, reason='uv is not installed')
+def test_documented_env_example_should_load_through_uv_env_file(documented_env_file: Path) -> None:
+    """Test that the documented example loads with `uv run --env-file .env`, the documented way to start the app."""
+    script = 'import os, sys; sys.stdout.write(os.environ.get("PID_PATTERNS", ""))'
+    result = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+        ['uv', 'run', '--no-project', '--env-file', str(documented_env_file), sys.executable, '-c', script],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert AppSettings(_env_file=None, pid_patterns=json.loads(result.stdout or 'null')).pid_patterns == (
+        DOCUMENTED_PID_PATTERNS
+    )
+
+
+@pytest.fixture(autouse=True)
+def fresh_app_settings() -> Iterator[None]:
+    """Clear the shared settings snapshot around each test, so environment changes in a test take effect."""
+    get_app_settings.cache_clear()
+    yield
+    get_app_settings.cache_clear()
+
+
+def test_setup_form_should_use_pid_patterns_from_startup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test that the backend keeps the PID patterns loaded at startup, as the page does, after the setting changes."""
+    monkeypatch.setenv('PID_PATTERNS', json.dumps(DEFAULT_PID_PATTERNS))
+    get_app_settings()
+    monkeypatch.setenv('PID_PATTERNS', r'["perma:\\S+"]')
+
+    assert SetupForm(project_number='CUR-1', pid='doi:10.5072/FK2/ABC').pid == 'doi:10.5072/FK2/ABC'
+
+
+@pytest.fixture
+def new_dataset_page(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    """Load the /new page module again with a blank PID prefill and the default PID patterns.
+
+    Returns:
+        ModuleType: The reloaded page module.
+    """
+    monkeypatch.setenv('PID', '')
+    monkeypatch.setenv('PID_PATTERNS', json.dumps(DEFAULT_PID_PATTERNS))
+    return importlib.reload(new_dataset)
+
+
+def test_new_dataset_page_should_load_with_blank_pid_prefill(new_dataset_page: ModuleType) -> None:
+    """Test that /new starts with an empty PID field when PID isn't set in .env."""
+    assert new_dataset_page.default_form.model_dump()['pid'] == ''
+
+
+def test_new_dataset_page_should_share_settings_with_backend(new_dataset_page: ModuleType) -> None:
+    """Test that /new checks PIDs against the same settings snapshot as the backend validator."""
+    assert new_dataset_page.app_settings is get_app_settings()
 
 
 @pytest.mark.parametrize('pid_kwargs', [{'pid': ''}, {}], ids=['blank', 'omitted'])
