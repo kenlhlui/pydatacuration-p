@@ -199,6 +199,24 @@ def orjson_export(file_path: Path | str, obj: dict) -> None:
         raise e
 
 
+def resolve_within(base_dir: Path, rel_path: str) -> Path | None:
+    """Resolve rel_path under base_dir, or return None if it would land outside base_dir.
+
+    Guards against absolute paths, '..' traversal and symlinks in untrusted metadata.
+
+    Args:
+        base_dir (Path): The base directory.
+        rel_path (str): The relative path to resolve.
+
+    Returns:
+        Path | None: The resolved path if it is within base_dir, otherwise None.
+
+    """
+    base = base_dir.resolve()
+    target = (base / rel_path).resolve()
+    return target if target.is_relative_to(base) else None
+
+
 def parse_dataset_url(base_url: str | None, pid: str | None) -> str:
     """Construct a Dataverse dataset URL from a base URL and persistent ID.
 
