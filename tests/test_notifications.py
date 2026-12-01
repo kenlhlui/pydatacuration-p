@@ -67,6 +67,11 @@ def test_notify_warning_should_time_out_after_5s(shown):
     assert shown[0]['timeout'] == 5000
 
 
+def test_notify_warning_should_use_white_text_on_dark_amber(shown):
+    notify('Careful', kind='warning')
+    assert shown[0]['textColor'] == 'white'
+
+
 def test_notify_sticky_should_not_time_out(shown):
     notify('Careful', kind='warning', sticky=True)
     assert shown[0]['timeout'] == 0

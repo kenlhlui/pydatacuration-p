@@ -651,6 +651,22 @@ code, pre,
     margin-bottom: 20px;
 }
 
+/* Notifications (ui.notify) — colours from the ui-ux-pro-max "Research Lab /
+   University Department" palette; white text is >= 4.5:1 on each. Scoped to
+   notifications so form validation colours are unchanged. */
+.q-notification {
+    --q-positive: #15803D;
+    --q-info: #2563EB;
+    --q-warning: #A16207;
+    --q-negative: #DC2626;
+}
+
+/* Quasar colours the Close button with --q-primary (light blue, 2.1:1 on red);
+   use the notification's own text colour instead. */
+.q-notification__actions {
+    color: inherit;
+}
+
 /* ========================================================================
    Responsive Design
    ======================================================================== */

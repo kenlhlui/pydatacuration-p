@@ -21,7 +21,7 @@ POSITION = 'top-right'
 _STYLE: dict[str, dict[str, Any]] = {
     'success': {'type': 'positive', 'timeout': 3000},
     'info': {'type': 'info', 'timeout': 3000},
-    'warning': {'type': 'warning', 'timeout': 5000},
+    'warning': {'type': 'warning', 'timeout': 5000, 'textColor': 'white'},  # Quasar defaults to dark text
     'error': {'type': 'negative', 'timeout': 0},  # stays until closed
 }
 
