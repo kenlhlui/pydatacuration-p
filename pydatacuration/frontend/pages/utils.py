@@ -2,11 +2,11 @@
 
 from pathlib import Path
 
-from nicegui import ui
-
 from pydatacuration.backend.models.app_settings import AppSettings
 from pydatacuration.frontend.helpers import NiceGUIHelper
-from pydatacuration.frontend.reusable_elements import action_button
+from pydatacuration.frontend.notifications import confirm_dialog
+from pydatacuration.frontend.notifications import notify
+from pydatacuration.frontend.notifications import notify_exception
 from pydatacuration.i18n import t
 
 
@@ -21,22 +21,20 @@ def confirm_delete_project(schema: dict, refresh_callback) -> None:
     """Show confirmation dialog before deleting a project."""
 
     async def handle_delete() -> None:
-        success, message = NiceGUIHelper.delete_project(schema.get('project_number'), MAIN_DIR)
-        dialog.close()
+        try:
+            success, message = NiceGUIHelper.delete_project(schema.get('project_number'), MAIN_DIR)
+        except Exception as e:  # noqa: BLE001
+            notify_exception(e)
+            return
         if success:
-            ui.notify(message, type='positive')
+            notify(message, kind='success')
             await refresh_callback()
         else:
-            ui.notify(message, type='negative')
+            notify(message, kind='error')
 
-    with ui.dialog() as dialog, ui.card().style('min-width: min(400px, 90vw);'):
-        ui.label(t('projects.confirm_delete_title', project_number=schema['project_number'])).classes(
-            'text-xl font-semibold'
-        )
-        ui.label(t('projects.confirm_delete_warning')).classes('text-red-600')
-
-        with ui.row().classes('w-full justify-end gap-2').style('margin-top: 20px;'):
-            action_button(t('projects.confirm_delete_button'), on_click=handle_delete, color='red')
-            action_button(t('common.cancel'), on_click=dialog.close)
-
-    dialog.open()
+    confirm_dialog(
+        t('projects.confirm_delete_title', project_number=schema['project_number']),
+        handle_delete,
+        confirm_label=t('projects.confirm_delete_button'),
+        warning=t('projects.confirm_delete_warning'),
+    )

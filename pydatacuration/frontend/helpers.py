@@ -16,6 +16,9 @@ from pydatacuration.db import get_database
 from pydatacuration.db import get_db_type
 from pydatacuration.db.sqlmodels import Checklist
 from pydatacuration.frontend.models.status_options import StatusOptions
+from pydatacuration.frontend.notifications import confirm_dialog
+from pydatacuration.frontend.notifications import notify
+from pydatacuration.frontend.notifications import notify_exception
 from pydatacuration.frontend.reusable_elements import action_button
 from pydatacuration.i18n import t
 from pydatacuration.services.exporter import Exporter
@@ -70,18 +73,14 @@ class NiceGUIHelper:  # noqa: PLR0904
     def handle_status_change(self, item_id: str, new_status: str) -> None:
         """Handle status change with auto-save."""
         self.db.update_checklist_item(item_id=item_id, status=new_status)
-        ui.notify(
-            t('checklist.status_updated', item_id=item_id), type='positive', position='top-right', close_button=True
-        )
+        notify(t('checklist.status_updated', item_id=item_id), kind='success')
         if self.refresh_callback:
             self.refresh_callback()
 
     def handle_comments_change(self, item_id: str, new_comments: str) -> None:
         """Handle comments change."""
         self.db.update_checklist_item(item_id=item_id, comments=new_comments)
-        ui.notify(
-            t('checklist.comments_updated', item_id=item_id), type='positive', position='top-right', close_button=True
-        )
+        notify(t('checklist.comments_updated', item_id=item_id), kind='success')
         if self.refresh_callback:
             self.refresh_callback()
 
@@ -89,22 +88,18 @@ class NiceGUIHelper:  # noqa: PLR0904
         """Handle time change with validation."""
         if not time_spent_input:
             self.db.update_checklist_item(item_id=item_id, clear_time_spent=True)
-            ui.notify(
-                t('checklist.time_cleared', item_id=item_id), type='positive', position='top-right', close_button=True
-            )
+            notify(t('checklist.time_cleared', item_id=item_id), kind='success')
             if self.refresh_callback:
                 self.refresh_callback()
         elif self.validate_time_format(time_spent_input):
             parts = time_spent_input.split(':')
             time_spent_delta: timedelta = timedelta(minutes=int(parts[0]), seconds=int(parts[1]))
             self.db.update_checklist_item(item_id=item_id, time_spent=time_spent_delta)
-            ui.notify(
-                t('checklist.time_updated', item_id=item_id), type='positive', position='top-right', close_button=True
-            )
+            notify(t('checklist.time_updated', item_id=item_id), kind='success')
             if self.refresh_callback:
                 self.refresh_callback()
         else:
-            ui.notify(t('checklist.time_format_invalid'), type='negative')
+            notify(t('checklist.time_format_invalid'), kind='error')
 
     def render_status_progress(self, color_map: dict[str, str] | None = None) -> None:
         """Render circular progress indicators for each status count."""
@@ -201,13 +196,11 @@ class NiceGUIHelper:  # noqa: PLR0904
             time_input (ui.input | None): Optional input field to update in real-time.
         """
         if item_id in self.timers:
-            ui.notify(t('checklist.timer_already_running', item_id=item_id), type='warning')
+            notify(t('checklist.timer_already_running', item_id=item_id), kind='warning')
             return
 
         self.timers[item_id] = {'start_time': time.time(), 'elapsed': 0, 'input': time_input}
-        ui.notify(
-            t('checklist.timer_started', item_id=item_id), type='positive', position='top-right', close_button=True
-        )
+        notify(t('checklist.timer_started', item_id=item_id), kind='success')
 
         # Start a background timer to update the display every second
         if time_input:
@@ -242,7 +235,7 @@ class NiceGUIHelper:  # noqa: PLR0904
             time_input (ui.input | None): The input field to update with the elapsed time.
         """
         if item_id not in self.timers:
-            ui.notify(t('checklist.timer_not_running', item_id=item_id), type='warning')
+            notify(t('checklist.timer_not_running', item_id=item_id), kind='warning')
             return
 
         timer_data = self.timers[item_id]
@@ -264,12 +257,7 @@ class NiceGUIHelper:  # noqa: PLR0904
         # Remove from active timers
         del self.timers[item_id]
 
-        ui.notify(
-            t('checklist.timer_stopped', item_id=item_id, time=time_str),
-            type='positive',
-            position='top-right',
-            close_button=True,
-        )
+        notify(t('checklist.timer_stopped', item_id=item_id, time=time_str), kind='success')
         if self.refresh_callback:
             self.refresh_callback()
 
@@ -320,12 +308,7 @@ class NiceGUIHelper:  # noqa: PLR0904
             app.storage.user.clear()
             ui.navigate.to('/')
 
-        with ui.dialog() as dialog, ui.card().style('min-width: min(400px, 90vw);'):
-            ui.label(t('checklist.confirm_new_dataset')).classes('text-xl font-semibold')
-            with ui.row().classes('w-full justify-end gap-2').style('margin-top: 20px;'):
-                action_button(t('common.continue'), on_click=lambda: [dialog.close(), handle_confirm()], color='red')
-                action_button(t('common.cancel'), on_click=dialog.close)
-        dialog.open()
+        confirm_dialog(t('checklist.confirm_new_dataset'), handle_confirm)
 
     @staticmethod
     def get_all_schemas(main_dir: Path) -> list[dict]:
@@ -355,7 +338,7 @@ class NiceGUIHelper:  # noqa: PLR0904
             return project_metadata_schema
 
         except Exception as e:
-            logger.error(f'Error fetching schemas: {e}')
+            notify_exception(e)
             return []
 
     @staticmethod
@@ -366,38 +349,33 @@ class NiceGUIHelper:  # noqa: PLR0904
             project_number (str | None): Project number of the project to delete.
             main_dir (Path): Main directory where the database, logs, and project directories are stored.
 
+        Returns:
+            tuple[bool, str]: Whether the project was deleted, and the message to show.
+
+        Raises:
+            Exception: If the project's database records could not be deleted.
         """
         if not project_number:
             return False, t('projects.invalid_project_number')
 
-        def delete_project_records(project_number: str) -> tuple[bool, str]:
+        def delete_project_records(project_number: str) -> None:
             """Delete a specific project's records from the database.
 
             Args:
                 project_number (str): Project number of the project to delete.
 
-            Returns:
-                tuple[bool, str]: Success status and message
+            Raises:
+                FileNotFoundError: If the DuckDB database file does not exist.
             """
-            try:
-                from pydatacuration.db import get_db_type
+            db_file: Path | None = None
+            if get_db_type() == 'duckdb':
+                db_file = Path(main_dir) / DirectoryManager.DB_SUBDIR / DirectoryManager.DB_FILE_NAME
+                if not db_file.exists():
+                    msg = f'Database file not found: {db_file}'
+                    raise FileNotFoundError(msg)
 
-                backend = get_db_type()
-
-                db_file: Path | None = None
-                if backend == 'duckdb':
-                    db_dir = Path(main_dir) / DirectoryManager.DB_SUBDIR
-                    db_file = db_dir / DirectoryManager.DB_FILE_NAME
-                    if not db_file.exists():
-                        return False, 'Database file not found'
-
-                db = get_database(db_file=db_file)
-                db.delete_project(project_number)
-
-                return True, f'Project records for {project_number} deleted successfully'
-
-            except Exception as e:
-                return False, f'Error deleting project records: {str(e)}'
+            db = get_database(db_file=db_file)
+            db.delete_project(project_number)
 
         def delete_project_directory(project_number: str) -> None:
             """Delete the project directory for a specific project number.
@@ -428,7 +406,7 @@ class NiceGUIHelper:  # noqa: PLR0904
             docx_file_name,
         )
 
-        ui.notify(t('checklist.report_saved'), type='positive')
+        notify(t('checklist.report_saved'), kind='success')
 
     @staticmethod
     def export_yaml_button(db: DatabaseBackend, dir_manager: DirectoryManager) -> None:
@@ -436,7 +414,7 @@ class NiceGUIHelper:  # noqa: PLR0904
         exporter = Exporter(db, dir_manager)
         exporter.export_yaml()
 
-        ui.notify(t('checklist.yaml_exported'), type='positive')
+        notify(t('checklist.yaml_exported'), kind='success')
 
 
 # ============================================================================
@@ -480,7 +458,14 @@ def create_checklist_select(res_dir: Path, current_value: str, on_change=None) -
 
     # Create select without internal label - display capitalized but use lowercase values
     select = (
-        ui.select(options=checklist_options(res_dir), value=current_value).classes('pdc-input').style('width: 100%')
+        ui
+        .select(
+            options=checklist_options(res_dir),
+            value=current_value,
+            validation=lambda v: None if v else t('setup.select_checklist'),
+        )
+        .classes('pdc-input')
+        .style('width: 100%')
     )
 
     if on_change:

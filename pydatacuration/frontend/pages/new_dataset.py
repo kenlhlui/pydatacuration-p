@@ -14,10 +14,12 @@ from pydatacuration.backend.models.setup_form import SetupForm
 from pydatacuration.backend.models.setup_form import validate_setup_form_input
 from pydatacuration.backend.services.curation import run_curation
 from pydatacuration.exceptions import DirectoryExistsError
-from pydatacuration.exceptions import describe_error
 from pydatacuration.frontend.helpers import create_checklist_select
 from pydatacuration.frontend.helpers import pid_rule
 from pydatacuration.frontend.helpers import project_number_rule
+from pydatacuration.frontend.notifications import notify
+from pydatacuration.frontend.notifications import notify_exception
+from pydatacuration.frontend.notifications import notify_unhandled_errors
 from pydatacuration.frontend.reusable_elements import action_button
 
 # Import reusable UI elements
@@ -57,7 +59,7 @@ def handle_back_navigation(back_button: ui.button) -> None:
 
 async def handle_setup_submit(  # noqa: PLR0913, PLR0917
     form_data: dict,
-    validated_inputs: list[ui.input],
+    validated_inputs: list[ui.input | ui.select],
     success_msg: ui.label,
     loading_section: ui.element,
     loading_label: ui.label,
@@ -66,15 +68,10 @@ async def handle_setup_submit(  # noqa: PLR0913, PLR0917
     back_button: ui.button,
 ) -> None:
     """Handle form submission."""
-    # Validate all inputs and block if any fail
-    # FIXME: This should combine with the checklist check below.
-    if not all(i.validate() for i in validated_inputs):
-        ui.notify(t('setup.fix_form_errors'), type='negative', position='top-right', close_button=True)
-        return
-
-    # FIXME: This should algin with the validation logic above.
-    if not form_data.get('checklist'):
-        ui.notify(t('setup.select_checklist'), type='negative', position='top-right', close_button=True)
+    # Validate all inputs (the checklist select included) and block if any fail
+    results = [i.validate() for i in validated_inputs]  # validate every field, so each one shows its error
+    if not all(results):
+        notify(t('setup.fix_form_errors'), kind='error')
         return
 
     # Disable all buttons and show loading
@@ -86,7 +83,11 @@ async def handle_setup_submit(  # noqa: PLR0913, PLR0917
 
     # Run curation as a background task so the WebSocket connection stays alive
     # during long downloads. Polling via ui.timer keeps the connection active.
-    task = asyncio.create_task(run_curation(SetupForm(**resolve_form_data(form_data))))
+    async def start_curation() -> None:
+        # Build the form inside the task, so a validation error is shown like any other curation error
+        await run_curation(SetupForm(**resolve_form_data(form_data)))
+
+    task = asyncio.create_task(start_curation())
 
     def restore_buttons() -> None:
         start_button.set_enabled(True)
@@ -110,12 +111,7 @@ async def handle_setup_submit(  # noqa: PLR0913, PLR0917
             ui.navigate.to(f'/checklist?project_number={quote(form_data["project_number"])}')
             return
         # Stays until closed, so the reference ID can be read and reported
-        ui.notify(
-            describe_error(exc),
-            type='warning' if isinstance(exc, DirectoryExistsError) else 'negative',
-            timeout=0,
-            close_button=True,
-        )
+        notify_exception(exc, kind='warning' if isinstance(exc, DirectoryExistsError) else 'error')
         restore_buttons()
 
     poll_timer.append(ui.timer(1.0, check_task))
@@ -126,7 +122,7 @@ def reset_form(form_data: dict, default_form_data: dict, reset_button: ui.button
     # Disable button during reset
     reset_button.set_enabled(False)
     form_data.update(default_form_data)
-    ui.notify(t('setup.form_reset'), type='info')
+    notify(t('setup.form_reset'), kind='info')
     # Re-enable button
     reset_button.set_enabled(True)
 
@@ -139,6 +135,9 @@ async def new_dataset_page() -> None:  # noqa: PLR0914
     """New dataset setup page with exact CSS matching your current design."""
     # Enable the session storage for form persistence
     await ui.context.client.connected()
+
+    # Show an error notification for any unhandled error on this page
+    notify_unhandled_errors()
 
     # Apply our custom CSS
     apply_pdc_styles()
@@ -251,11 +250,16 @@ async def new_dataset_page() -> None:  # noqa: PLR0914
         # Checklist Selection Section
         with form_section(t('setup.section_checklist')), ui.element('div').classes('pdc-form-group'):
             # Use our custom checklist select with styling
-            create_checklist_select(
-                res_dir=RES_DIR,
-                current_value=form_data.get('checklist', 'default'),
-                on_change=lambda e: form_data.update({'checklist': e.value}),
-            ).bind_value(form_data, 'checklist').style('width: 100%')
+            _select_checklist = (
+                create_checklist_select(
+                    res_dir=RES_DIR,
+                    current_value=form_data.get('checklist', 'default'),
+                    on_change=lambda e: form_data.update({'checklist': e.value}),
+                )
+                .bind_value(form_data, 'checklist')
+                .style('width: 100%')
+            )
+            validated_inputs.append(_select_checklist)
             ui.label(t('setup.checklist_helper')).classes('pdc-form-helper')
 
         # Processing Options Section
