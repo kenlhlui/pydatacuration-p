@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from pydatacuration.exceptions import UnsafeDownloadPathError
 from pydatacuration.services.api_calls.downloads import Downloads
 from pydatacuration.utils.utils import resolve_within
 
@@ -106,3 +107,54 @@ def test_get_data_file_async_should_write_safe_path(downloads: Downloads, monkey
     result = asyncio.run(downloads._get_data_file_async('1', 'sub/a.txt'))
 
     assert result is not None and result.read_bytes() == b'payload'
+
+
+def _ds_metadata(directory_label: str | None, filename: str) -> dict:
+    """Build minimal dataset metadata with one file."""
+    file_meta = {'directoryLabel': directory_label, 'dataFile': {'id': 1, 'filename': filename, 'md5': 'x'}}
+    return {'data': {'latestVersion': {'files': [file_meta]}}}
+
+
+def _stub_network(downloads: Downloads, monkeypatch: pytest.MonkeyPatch, ds_metadata: dict) -> list[str]:
+    """Stub the metadata and file requests; return the list that records file request URLs."""
+    calls: list[str] = []
+
+    async def fake_stream(url: str, **_kwargs) -> bytes:
+        calls.append(url)
+        return b'payload'
+
+    monkeypatch.setattr(downloads.dv_api_calls, 'get_ds_metadata', lambda _pid: ds_metadata)
+    monkeypatch.setattr(downloads.httpx_client, 'async_stream_files', fake_stream)
+    return calls
+
+
+@pytest.mark.parametrize(
+    ('directory_label', 'filename'),
+    [
+        ('../outside', 'a.txt'),
+        ('{tmp}/abs_dir', 'a.txt'),
+        (None, '../a.txt'),
+        (None, '{tmp}/abs_file.txt'),
+        ('../x', '../files/a.txt'),  # the directory escapes even though the file path lands back inside
+    ],
+)
+def test_downloader_should_raise_before_any_download_when_path_is_unsafe(
+    downloads: Downloads, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, directory_label: str | None, filename: str
+) -> None:
+    """Unsafe paths in the metadata stop the download before any file is requested."""
+    label = directory_label.format(tmp=tmp_path) if directory_label else None
+    calls = _stub_network(downloads, monkeypatch, _ds_metadata(label, filename.format(tmp=tmp_path)))
+
+    with pytest.raises(UnsafeDownloadPathError):
+        asyncio.run(downloads.downloader())
+
+    assert calls == []
+
+
+def test_downloader_should_download_when_paths_are_safe(downloads: Downloads, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Safe metadata is downloaded as before."""
+    _stub_network(downloads, monkeypatch, _ds_metadata('data/raw', 'a.txt'))
+
+    asyncio.run(downloads.downloader())
+
+    assert (downloads.directory_manager.files_dir / 'data' / 'raw' / 'a.txt').read_bytes() == b'payload'

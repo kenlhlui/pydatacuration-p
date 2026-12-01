@@ -7,6 +7,7 @@ from urllib.parse import urljoin
 from loguru import logger
 
 from pydatacuration.backend.models.setup_form import SetupForm
+from pydatacuration.exceptions import UnsafeDownloadPathError
 from pydatacuration.services.api_calls.dataverse_client import DataverseClient
 from pydatacuration.services.api_calls.httpx_client import HTTPXClient
 from pydatacuration.utils.directory_manager import DirectoryManager
@@ -139,6 +140,15 @@ class Downloads:
         except Exception as e:
             logger.error(f'An error occurred: {e}')
 
+    def _check_paths_within_files_dir(self, file_list: list, ds_metadata: dict) -> None:
+        """Raise UnsafeDownloadPathError if any file or directory path in the metadata escapes files_dir."""
+        files_dir = Path(self.directory_manager.files_dir)
+        paths = [file_path for _, file_path in file_list] + sorted(get_directory_set(ds_metadata) or ())
+        unsafe = [path for path in paths if resolve_within(files_dir, path) is None]
+        if unsafe:
+            msg = f'Dataset metadata has paths outside {files_dir}: {unsafe}'
+            raise UnsafeDownloadPathError(msg)
+
     async def downloader(self) -> dict:
         """Download the dataset and accompanying metadata from the Dataverse repository."""
         # Get the dataset metadata (sync HTTP — offloaded to thread to avoid blocking event loop)
@@ -147,6 +157,7 @@ class Downloads:
 
         # Download the data files using async method
         file_list = get_file_list(ds_metadata)
+        self._check_paths_within_files_dir(file_list, ds_metadata)
         await asyncio.to_thread(self.make_dir_structure, ds_metadata)
         await self.save_files_async(file_list)
 

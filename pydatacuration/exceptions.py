@@ -62,6 +62,12 @@ class FileMatchError(UserFacingError):
     message_key = 'errors.file_mismatch'
 
 
+class UnsafeDownloadPathError(UserFacingError):
+    """Raised when the dataset metadata has a file or directory path that would land outside the download folder."""
+
+    message_key = 'errors.unsafe_download_path'
+
+
 def describe_error(exc: BaseException) -> str:
     """Log an error with a new reference ID, and return the message to show the user.
 

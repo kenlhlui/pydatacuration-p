@@ -29,6 +29,7 @@ errors:
   dataset_not_found: "Dataset not found. Verify PID and base URL."
   project_exists: "Project {project_number} already exists. To overwrite it, tick “Replace existing project (if exists)”."
   file_mismatch: "File verification failed: downloaded files do not match metadata checksums."
+  unsafe_download_path: "Download stopped: the dataset's file list has a file path outside the project's download folder."
   project_not_found: "Project directory for project '{project_number}' not found."
 
 home:
