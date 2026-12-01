@@ -104,10 +104,11 @@ The app uses `one` only when the number is exactly 1, and `other` for every othe
 ### Showing Text
 
 ```python
+from pydatacuration.frontend.notifications import notify
 from pydatacuration.i18n import t
 
-ui.notify(t('setup.form_reset'))
-ui.notify(t('checklist.status_updated', item_id=item.id))
+notify(t('setup.form_reset'))
+notify(t('checklist.status_updated', item_id=item.id), kind='success')
 ui.label(t('projects.found', count=len(projects)))
 ```
 
@@ -116,6 +117,37 @@ ui.label(t('projects.found', count=len(projects)))
 - `has_message(key)` tells you whether a key exists. You only need it for keys built at run time, such as [check results](#check-results).
 
 Both are in [`pydatacuration/i18n.py`]({{ repo_blob }}/pydatacuration/i18n.py).
+
+### Showing Notifications and Dialogs
+
+Pop-ups go through [`pydatacuration/frontend/notifications.py`]({{ repo_blob }}/pydatacuration/frontend/notifications.py), so they look and behave the same on every page. Don't call `ui.notify` or build a `ui.dialog` in a page.
+
+```python
+from pydatacuration.frontend.notifications import confirm_dialog
+from pydatacuration.frontend.notifications import notify
+from pydatacuration.frontend.notifications import notify_exception
+from pydatacuration.frontend.notifications import notify_unhandled_errors
+
+notify(t('checklist.report_saved'), kind='success')
+notify(t('setup.fix_form_errors'), kind='error')
+notify_exception(exc)  # see Showing Errors below
+confirm_dialog(t('checklist.confirm_new_dataset'), handle_confirm)
+```
+
+`notify(message, kind=...)` shows the message at the top right with a Close button. The kind sets the colour and how long it stays:
+
+| `kind` | Use for | Stays for |
+|---|---|---|
+| `'success'` | An action worked | 3 seconds |
+| `'info'` (default) | Neutral information | 3 seconds |
+| `'warning'` | Something the user should check | 5 seconds |
+| `'error'` | Something failed | Until closed |
+
+Pass `sticky=True` to keep any kind until the user closes it.
+
+- **`notify_exception(exc)`** logs the error and shows its message with a reference ID. It stays until closed, so the user can report the ID. See [Showing Errors](#showing-errors).
+- **`notify_unhandled_errors()`** shows any error raised in the page's event handlers in the same way. Call it at the top of every `@ui.page` function.
+- **`confirm_dialog(title, on_confirm, confirm_label=..., warning=...)`** asks the user to confirm an action. `on_confirm` runs after the dialog closes, and can be `async`. The confirm button says Continue unless you pass `confirm_label`. `warning` adds a line in red under the title.
 
 ### Adding or Changing a Message
 
@@ -151,7 +183,7 @@ Don't build sentences from pieces, such as `f'{count} {unit} found'`. Word order
 | An error class's `message_key` isn't in `en.yaml` | `test_exception_message_key_should_exist_in_catalogue` |
 | A value isn't text, or has a broken placeholder such as `{name` | `test_catalogue_message_should_be_text_or_plural_forms`, `test_catalogue_message_should_have_valid_placeholders` |
 
-The UI text test scans `pydatacuration/frontend/` and `pydatacuration/backend/api.py`. It fails on a string or f-string containing letters passed to `ui.notify`, `ui.label`, `ui.markdown`, `ui.button`, `ui.tab`, `ui.checkbox`, `.tooltip`, the `label` or `placeholder` of `ui.input` and `ui.textarea`, `action_button`, `form_section`, `dropdown_menu`, `floating_menu`, `text_input_box`, or the `detail` of `HTTPException`. Text without letters, such as `'📁'` or `'--'`, is allowed.
+The UI text test scans `pydatacuration/frontend/` and `pydatacuration/backend/api.py`. It fails on a string or f-string containing letters passed to `notify` (including `ui.notify`), `confirm_dialog`, `ui.label`, `ui.markdown`, `ui.button`, `ui.tab`, `ui.checkbox`, `.tooltip`, the `label` or `placeholder` of `ui.input` and `ui.textarea`, `action_button`, `form_section`, `dropdown_menu`, `floating_menu`, `text_input_box`, or the `detail` of `HTTPException`. Text without letters, such as `'📁'` or `'--'`, is allowed.
 
 It can't see text in `ui.html()`, in `.props()` (such as `aria-label`), or in lists and dicts that are shown later (such as table headers), so check those in review. If you use a new kind of element that shows text, add it to `UI_TEXT_CALLS` in the test.
 
@@ -182,7 +214,7 @@ raise DirectoryExistsError(f'Directory {path} already exists.', project_number=b
 #                          log only                             fills {project_number}
 ```
 
-Where an error reaches the user, call `describe_error(exc)`. It logs the error and its traceback under a new reference ID, and returns the text to show: the error's message, or `errors.unexpected` for any other exception. The new dataset page and `/api/run-curation` already do this. The API sets the HTTP status for each error type in `ERROR_STATUS_CODES` in [`api.py`]({{ repo_blob }}/pydatacuration/backend/api.py); other errors return 500.
+Where an error reaches the user, call `describe_error(exc)`. It logs the error and its traceback under a new reference ID, and returns the text to show: the error's message, or `errors.unexpected` for any other exception. In a page, call `notify_exception(exc)` instead: it calls `describe_error` and shows the result as a notification that stays until closed (see [Showing Notifications and Dialogs](#showing-notifications-and-dialogs)). `/api/run-curation` calls `describe_error` directly. The API sets the HTTP status for each error type in `ERROR_STATUS_CODES` in [`api.py`]({{ repo_blob }}/pydatacuration/backend/api.py); other errors return 500.
 
 To add an error users should understand:
 
