@@ -1,11 +1,13 @@
 """Test that the app listens on localhost by default and that clients can't make it use paths outside its folders."""
 
 import asyncio
+import re
 from http import HTTPStatus
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -64,6 +66,17 @@ def test_app_settings_should_listen_on_localhost_by_default(tmp_path: Path, monk
     settings = AppSettings(_env_file=None, main_dir=tmp_path, res_dir=tmp_path)
 
     assert settings.app_host == '127.0.0.1'
+
+
+def test_docker_compose_should_publish_app_port_on_loopback_by_default() -> None:
+    """Test that docker compose only publishes the app's port on this machine unless APP_PUBLISH_HOST is set."""
+    compose = yaml.safe_load(Path('docker-compose.yml').read_text(encoding='utf-8'))
+    ports = compose['services']['data-curation-tool']['ports']
+
+    # Expand ${NAME:-default} as compose does when NAME isn't set
+    host_addresses = [re.sub(r'\$\{\w+:-([^}]*)\}', r'\1', port).rsplit(':', 2)[0] for port in ports]
+
+    assert host_addresses == ['127.0.0.1']
 
 
 @pytest.mark.parametrize('field', ['main_dir', 'res_dir'])

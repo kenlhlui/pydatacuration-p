@@ -5,7 +5,8 @@ services:
     container_name: data-curation-tool
     user: "${UID:-1000}:${GID:-1000}"
     ports:
-      - "9005:9005"
+      # This machine only by default. Set APP_PUBLISH_HOST=0.0.0.0 in .env to let other machines connect.
+      - "${APP_PUBLISH_HOST:-127.0.0.1}:9005:9005"
     environment:
       - TZ=${TIMEZONE:-America/Toronto}  # Set your desired with tz database time zones
     env_file:
