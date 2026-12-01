@@ -13,6 +13,7 @@ from pydatacuration.utils.directory_manager import DirectoryManager
 from pydatacuration.utils.search_ds_meta import get_directory_set
 from pydatacuration.utils.search_ds_meta import get_file_list
 from pydatacuration.utils.utils import orjson_export
+from pydatacuration.utils.utils import resolve_within
 
 
 class Downloads:
@@ -79,12 +80,19 @@ class Downloads:
         base_path = Path(self.directory_manager.files_dir)
 
         for directory in dir_set:
-            (base_path / directory).mkdir(parents=True, exist_ok=True)
+            dir_path = resolve_within(base_path, directory)
+            if dir_path is None:
+                logger.warning(f'Skipping directory outside the files directory: {directory}')
+                continue
+            dir_path.mkdir(parents=True, exist_ok=True)
 
     async def _get_data_file_async(self, file_id: str, file_path: str) -> Path | None:
         """Get the data file of the dataset asynchronously."""
         api_endpoint = f'/api/access/datafile/{file_id}'
-        file_path_obj = Path(self.directory_manager.files_dir, file_path)
+        file_path_obj = resolve_within(Path(self.directory_manager.files_dir), file_path)
+        if file_path_obj is None:
+            logger.warning(f'Skipping file outside the files directory: {file_path}')
+            return None
 
         try:
             url = urljoin(self.base_url, api_endpoint)

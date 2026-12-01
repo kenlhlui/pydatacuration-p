@@ -1,0 +1,108 @@
+"""Test that download paths from dataset metadata stay inside files_dir (GHSA-2f2c-5j8m-jjqc)."""
+
+import asyncio
+from pathlib import Path
+
+import pytest
+
+from pydatacuration.services.api_calls.downloads import Downloads
+from pydatacuration.utils.utils import resolve_within
+
+
+# '{tmp}' is replaced with the test's tmp_path so the absolute case stays inside the sandbox.
+UNSAFE_PATHS = ['../escape.txt', 'sub/../../escape.txt', '{tmp}/abs_escape', '../../etc']
+
+
+@pytest.fixture
+def downloads(tmp_path: Path) -> Downloads:
+    """Build a Downloads instance rooted in a temp directory."""
+    return Downloads(
+        base_url='https://dataverse.example.org',
+        api_token='',
+        pid='doi:10.0000/FAKE',
+        main_dir=tmp_path,
+        project_number='TEST-001',
+    )
+
+
+@pytest.mark.parametrize('rel_path', ['a.txt', 'sub/dir/a.txt', 'sub/../a.txt'])
+def test_resolve_within_should_return_path_inside_base(tmp_path: Path, rel_path: str) -> None:
+    """Relative paths that stay inside the base resolve to a path under it."""
+    result = resolve_within(tmp_path, rel_path)
+
+    assert result == (tmp_path / rel_path).resolve()
+
+
+@pytest.mark.parametrize('rel_path', UNSAFE_PATHS)
+def test_resolve_within_should_return_none_when_path_escapes(tmp_path: Path, rel_path: str) -> None:
+    """Absolute paths and '..' traversal out of the base are rejected."""
+    result = resolve_within(tmp_path / 'base', rel_path.format(tmp=tmp_path))
+
+    assert result is None
+
+
+def test_resolve_within_should_return_none_when_symlink_escapes(tmp_path: Path) -> None:
+    """A symlink inside the base that points outside it is rejected."""
+    base = tmp_path / 'base'
+    base.mkdir()
+    (base / 'link').symlink_to(tmp_path)
+
+    result = resolve_within(base, 'link/escape.txt')
+
+    assert result is None
+
+
+@pytest.mark.parametrize('directory_label', UNSAFE_PATHS)
+def test_make_dir_structure_should_not_create_dirs_outside_files_dir(
+    downloads: Downloads, tmp_path: Path, directory_label: str
+) -> None:
+    """Unsafe directoryLabel values do not create directories outside files_dir."""
+    label = directory_label.format(tmp=tmp_path)
+    metadata = {'data': {'latestVersion': {'files': [{'directoryLabel': label}]}}}
+    before = set(tmp_path.rglob('*'))
+
+    downloads.make_dir_structure(metadata)
+
+    created = set(tmp_path.rglob('*')) - before
+    files_dir = downloads.directory_manager.files_dir.resolve()
+    assert all(p.resolve().is_relative_to(files_dir) for p in created)
+
+
+def test_make_dir_structure_should_create_safe_dirs(downloads: Downloads) -> None:
+    """Safe directoryLabel values are still created under files_dir."""
+    metadata = {'data': {'latestVersion': {'files': [{'directoryLabel': 'data/raw'}]}}}
+
+    downloads.make_dir_structure(metadata)
+
+    assert (downloads.directory_manager.files_dir / 'data' / 'raw').is_dir()
+
+
+@pytest.mark.parametrize('file_path', UNSAFE_PATHS)
+def test_get_data_file_async_should_skip_unsafe_path(
+    downloads: Downloads, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, file_path: str
+) -> None:
+    """Unsafe file paths are skipped before any download or write happens."""
+    calls: list[str] = []
+
+    async def fake_stream(url: str, **_kwargs) -> bytes:
+        calls.append(url)
+        return b'payload'
+
+    monkeypatch.setattr(downloads.httpx_client, 'async_stream_files', fake_stream)
+
+    result = asyncio.run(downloads._get_data_file_async('1', file_path.format(tmp=tmp_path)))
+
+    assert (result, calls) == (None, [])
+
+
+def test_get_data_file_async_should_write_safe_path(downloads: Downloads, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Safe file paths are downloaded and written under files_dir."""
+
+    async def fake_stream(url: str, **_kwargs) -> bytes:
+        return b'payload'
+
+    monkeypatch.setattr(downloads.httpx_client, 'async_stream_files', fake_stream)
+
+    result = asyncio.run(downloads._get_data_file_async('1', 'sub/a.txt'))
+
+    assert result is not None and result.read_bytes() == b'payload'
