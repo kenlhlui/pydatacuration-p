@@ -39,6 +39,7 @@ UI_TEXT_CALLS = {
     'input': {'label', 'placeholder'},
     'textarea': {'label', 'placeholder'},
     'action_button': {'label'},
+    'confirm_dialog': {'title', 'confirm_label', 'warning'},
     'form_section': {'title'},
     'dropdown_menu': {'label'},
     'floating_menu': {'menu_label'},
