@@ -67,12 +67,18 @@ class DirectoryManager:
 
         Returns:
             Path: The path object of the project directory.
+
+        Raises:
+            ValueError: If the project directory wouldn't be a folder directly inside MAIN_DIR/projects.
         """
         assert self.project_number is not None
-        project_dir = self.main_dir_path
-        if project_dir.name == self.project_number:
-            return project_dir
-        return (project_dir / 'projects' / self.project_number).resolve()
+        projects_dir = (self.main_dir_path / 'projects').resolve()
+        project_dir = (projects_dir / self.project_number).resolve()
+        # Guards every caller that deletes project_dir: never MAIN_DIR, MAIN_DIR/projects or anything outside it
+        if project_dir.parent != projects_dir:
+            msg = f'Project number {self.project_number!r} must name a folder directly inside {projects_dir}'
+            raise ValueError(msg)
+        return project_dir
 
     def _define_db_dir(self) -> Path:
         """Define the database directory.

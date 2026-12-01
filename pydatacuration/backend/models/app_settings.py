@@ -66,6 +66,11 @@ class PidSettings(BaseSettings):
 class AppSettings(PidSettings, DirectoryDefaults):
     """Application runtime settings."""
 
+    app_host: str = Field(
+        '127.0.0.1',
+        description='The network address the NiceGUI app listens on. The default only accepts connections from '
+        'this machine. Set 0.0.0.0 to accept connections from other machines, e.g. inside a container.',
+    )
     app_port: int = Field(9005, description='The port number for the NiceGUI app to listen on.')
     app_title: str = Field('Dataverse Curation Review Tool', description='The title of the NiceGUI app.')
     app_favicon: str = Field('🔬', description='The favicon for the NiceGUI app.')

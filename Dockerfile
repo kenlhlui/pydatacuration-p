@@ -31,6 +31,8 @@ ENV UV_PYTHON_PREFERENCE=only-managed
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv
 ENV VIRTUAL_ENV=/app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
+# Listen on all interfaces inside the container, so the published port reaches the app
+ENV APP_HOST=0.0.0.0
 
 # Copy the uv.lock and pyproject.toml first for better caching
 COPY --chown=app:app uv.lock uv.lock

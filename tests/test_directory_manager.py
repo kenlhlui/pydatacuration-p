@@ -13,7 +13,7 @@ from pydatacuration.utils.directory_manager import DirectoryManager
         ('/home/user/projects', 'TICKET-123', '/home/user/projects/projects/TICKET-123'),
         ('/data/main_dir', 'PROJECT-456', '/data/main_dir/projects/PROJECT-456'),
         (None, 'WORK-789', str(Path.cwd() / 'projects' / 'WORK-789')),
-        ('/var/data/projects/TICKET-000', 'TICKET-000', '/var/data/projects/TICKET-000'),
+        ('/var/data/workdir', 'workdir', '/var/data/workdir/projects/workdir'),
     ],
 )
 def test_define_project_dir(main_dir: str | None, project_number: str, expected_project_dir: str) -> None:
@@ -385,3 +385,12 @@ def test_property_main_dir_path(tmp_path: Path) -> None:
     """
     dir_manager = DirectoryManager(project_number='TEST-020', main_dir=tmp_path, res_dir=None)
     assert dir_manager.main_dir_path == tmp_path.resolve()
+
+
+@pytest.mark.parametrize('project_number', ['', '.', '..', '../x', 'a/b', '/etc'])
+def test_project_dir_should_reject_path_outside_projects_dir(tmp_path: Path, project_number: str) -> None:
+    """Test that project_dir only resolves to a folder directly inside MAIN_DIR/projects."""
+    dir_manager = DirectoryManager(project_number=project_number, main_dir=tmp_path)
+
+    with pytest.raises(ValueError, match='projects'):
+        _ = dir_manager.project_dir

@@ -1,7 +1,6 @@
 """The setup form models."""
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -17,8 +16,6 @@ from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
 
 from pydatacuration.backend.models.app_settings import get_pid_patterns
-from pydatacuration.backend.models.directory_defaults import MainDir
-from pydatacuration.backend.models.directory_defaults import ResDir
 from pydatacuration.i18n import t
 from pydatacuration.utils.utils import validate_pid
 from pydatacuration.utils.utils import validate_project_number
@@ -64,10 +61,13 @@ class SetupBase(BaseModel):
         return validate_pid(value, get_pid_patterns())
 
 
-class SetupForm(SetupBase, MainDir, ResDir):
-    """Setup form payload."""
+class SetupForm(SetupBase):
+    """Setup form payload. The directories come from the server's AppSettings, never from the form."""
 
     pid: str = Field(min_length=1, description='Dataset persistent identifier, e.g. doi:10.80240/FK2/FCZB4A.')
+    project_number: str = Field(
+        min_length=1, description='Curation project ID, e.g. CUR-999. Letters, numbers, - and _ only.'
+    )
 
     @field_serializer('base_url')
     def serialize_base_url(self, v: HttpUrl | None) -> str | None:  # noqa: PLR6301
@@ -80,18 +80,6 @@ class SetupForm(SetupBase, MainDir, ResDir):
             str | None: String URL.
         """
         return str(v) if v else None
-
-    @field_serializer('main_dir', 'res_dir')
-    def serialize_dir(self, v: str) -> str:  # noqa: PLR6301
-        """Resolve and serialize path to string.
-
-        Args:
-            v (str): Path string.
-
-        Returns:
-            str: Resolved path string.
-        """
-        return str(Path(v).resolve())
 
 
 class SetupDefaults(SetupBase, BaseSettings):

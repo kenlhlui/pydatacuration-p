@@ -46,11 +46,9 @@ def curated_project(tmp_path_factory: pytest.TempPathFactory) -> CuratedProject:
         checklist='checklist-high.yaml',
         check_zip=True,
         force_delete=True,
-        main_dir=main_dir,
-        res_dir=RES_DIR,
     )
     try:
-        asyncio.run(run_curation(form))
+        asyncio.run(run_curation(form, main_dir=main_dir, res_dir=RES_DIR))
         dirs = DirectoryManager.get_dir_manager_instance(PROJECT_NUMBER, main_dir, res_dir=RES_DIR)
         db = get_database(db_file=dirs.db_path, project_number=PROJECT_NUMBER)
         Exporter(db, dirs).export_word()

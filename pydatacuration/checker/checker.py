@@ -71,7 +71,7 @@ class Checker:
         # File format checker
         self.file_format_checker = FileFormatChecker(
             ds_metadata=ds_metadata,
-            res_dir=setup_form_instance.res_dir,
+            res_dir=self.directory_manager.res_dir_path,
             check_result_writer=self.check_result_writer,
             directory_manager=self.directory_manager,
         )

@@ -188,3 +188,12 @@ This will delete the `./workdir`, `./new_dir/` and `./pgadmin/` folders.
 
 ## Accessing the Application
 Once the containers are running, you can access the dataset curation tool by navigating to `http://localhost:9005` in your web browser.
+
+By default, Docker Compose publishes port 9005 on `127.0.0.1` only, so other machines can't connect. To share the app from a server, add this line to `.env` and restart the container:
+
+```dotenv
+APP_PUBLISH_HOST=0.0.0.0
+```
+
+> [!WARNING]
+> The app has no login. With `APP_PUBLISH_HOST=0.0.0.0`, anyone who can reach port 9005 can use it. Limit access with a firewall or a reverse proxy that requires sign-in.

@@ -1,12 +1,12 @@
 """API endpoints for the pydatacuration backend."""
 
 import asyncio
-from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi import HTTPException
 from fastapi import Query
 
+from pydatacuration.backend.models.app_settings import AppSettings
 from pydatacuration.backend.models.setup_form import SetupForm
 from pydatacuration.backend.services.curation import get_database
 from pydatacuration.backend.services.curation import run_curation
@@ -21,6 +21,7 @@ from pydatacuration.utils.directory_manager import DirectoryManager
 
 
 router = APIRouter()
+app_settings = AppSettings()  # The only source of server directories; requests never choose them
 
 # HTTP status for each known error; subclasses before their parent class. Other errors are 500.
 ERROR_STATUS_CODES: dict[type[Exception], int] = {
@@ -41,7 +42,7 @@ async def run_curation_endpoint(body: SetupForm) -> dict[str, str]:
         body (SetupForm): The setup form containing the necessary information for running the curation process
     """
     try:
-        await run_curation(body)
+        await run_curation(body, main_dir=app_settings.main_dir, res_dir=app_settings.res_dir)
         return {'status': 'ok'}
     except Exception as exc:
         status_code = next((code for cls, code in ERROR_STATUS_CODES.items() if isinstance(exc, cls)), 500)
@@ -51,17 +52,15 @@ async def run_curation_endpoint(body: SetupForm) -> dict[str, str]:
 @router.post('/export-word')
 async def export_word_endpoint(
     project_number: str = Query(...),
-    main_dir: str = Query(...),
     word_template_name: str | None = Query(None),
 ) -> dict[str, str]:
     """Exports the curation report as a Word document saved to the project outputs directory.
 
     Args:
         project_number (str): The project number identifying the curation project.
-        main_dir (str): The main working directory where the project data is stored.
         word_template_name (str | None): Optional custom Word template filename.
     """
-    dirs = DirectoryManager.get_dir_manager_instance(project_number, Path(main_dir).resolve())
+    dirs = DirectoryManager.get_dir_manager_instance(project_number, app_settings.main_dir)
     if not dirs.project_dir.exists():
         raise HTTPException(status_code=404, detail=t('errors.project_not_found', project_number=project_number))
 
