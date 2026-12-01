@@ -23,16 +23,17 @@ from pydatacuration.utils.directory_manager import DirectoryManager
 
 
 @pytest.fixture
-def server_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Point the API's settings at a server directory, used as both MAIN_DIR and RES_DIR.
+def server_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    """Point the API's settings at separate server folders for MAIN_DIR and RES_DIR, so a swap is caught.
 
     Returns:
-        Path: The server directory.
+        tuple[Path, Path]: The server's MAIN_DIR and RES_DIR.
     """
-    path = tmp_path / 'server'
-    path.mkdir()
-    monkeypatch.setattr(api, 'app_settings', AppSettings(main_dir=path, res_dir=path))
-    return path
+    main_dir, res_dir = tmp_path / 'server_main', tmp_path / 'server_res'
+    main_dir.mkdir()
+    res_dir.mkdir()
+    monkeypatch.setattr(api, 'app_settings', AppSettings(main_dir=main_dir, res_dir=res_dir))
+    return main_dir, res_dir
 
 
 @pytest.fixture
@@ -86,7 +87,7 @@ def test_setup_form_should_not_have_directory_field(field: str) -> None:
 
 
 def test_run_curation_endpoint_should_use_server_directories(
-    api_client: TestClient, server_dir: Path, client_dir: Path, monkeypatch: pytest.MonkeyPatch
+    api_client: TestClient, server_dirs: tuple[Path, Path], client_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Test that main_dir and res_dir in the request body are ignored in favour of the server settings."""
     calls: list[tuple[Path, Path]] = []
@@ -107,11 +108,11 @@ def test_run_curation_endpoint_should_use_server_directories(
         },
     )
 
-    assert calls == [(server_dir, server_dir)]
+    assert calls == [server_dirs]
 
 
 def test_export_word_endpoint_should_ignore_client_main_dir(
-    api_client: TestClient, server_dir: Path, client_dir: Path
+    api_client: TestClient, server_dirs: tuple[Path, Path], client_dir: Path
 ) -> None:
     """Test that a project outside the server's MAIN_DIR can't be exported by naming its directory."""
     response = api_client.post('/api/export-word', params={'project_number': 'CUR-1', 'main_dir': str(client_dir)})
@@ -128,7 +129,7 @@ def test_setup_form_should_require_project_number(project_kwargs: dict) -> None:
 
 @pytest.mark.parametrize('project_payload', [{'project_number': ''}, {}], ids=['blank', 'omitted'])
 def test_run_curation_endpoint_should_not_start_curation_without_project_number(
-    api_client: TestClient, server_dir: Path, monkeypatch: pytest.MonkeyPatch, project_payload: dict
+    api_client: TestClient, server_dirs: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, project_payload: dict
 ) -> None:
     """Test that the API rejects a blank or missing project number before force_delete can delete anything."""
     calls: list[SetupForm] = []
