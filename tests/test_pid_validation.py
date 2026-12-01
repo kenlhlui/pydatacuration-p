@@ -175,11 +175,11 @@ def test_setup_form_should_use_pid_patterns_from_startup(monkeypatch: pytest.Mon
 def test_setup_form_should_validate_pid_without_default_work_dir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Test that checking the PID doesn't need ./workdir when the form is given its own directories."""
+    """Test that checking the PID doesn't need ./workdir."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv('PID_PATTERNS', json.dumps(DEFAULT_PID_PATTERNS))
 
-    form = SetupForm(project_number='CUR-1', pid='doi:10.5072/FK2/ABC', main_dir=tmp_path, res_dir=tmp_path)
+    form = SetupForm(project_number='CUR-1', pid='doi:10.5072/FK2/ABC')
 
     assert form.pid == 'doi:10.5072/FK2/ABC'
 
@@ -229,7 +229,7 @@ def curation_calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """
     calls: list[str] = []
 
-    async def fake_run_curation(body: SetupForm) -> None:  # noqa: RUF029 - matches the async signature
+    async def fake_run_curation(body: SetupForm, **_dirs: Path) -> None:  # noqa: RUF029 - matches the async signature
         calls.append(body.pid)
 
     monkeypatch.setattr(api, 'run_curation', fake_run_curation)

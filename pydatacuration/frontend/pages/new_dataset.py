@@ -38,7 +38,7 @@ app_settings = AppSettings()
 pid_patterns = get_pid_patterns()  # The same snapshot the backend checks submitted PIDs against
 setup_defaults = SetupDefaults()
 # Prefill values only: the PID may be blank here, so it isn't validated as a submission.
-default_form = SetupForm.model_construct(**setup_defaults.model_dump(), main_dir=app_settings.main_dir)
+default_form = SetupForm.model_construct(**setup_defaults.model_dump())
 RES_DIR = Path(app_settings.res_dir)
 
 
@@ -85,7 +85,7 @@ async def handle_setup_submit(  # noqa: PLR0913, PLR0917
     # during long downloads. Polling via ui.timer keeps the connection active.
     async def start_curation() -> None:
         # Build the form inside the task, so a validation error is shown like any other curation error
-        await run_curation(SetupForm(**resolve_form_data(form_data)))
+        await run_curation(SetupForm(**resolve_form_data(form_data)), main_dir=app_settings.main_dir, res_dir=RES_DIR)
 
     task = asyncio.create_task(start_curation())
 

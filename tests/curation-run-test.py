@@ -42,7 +42,7 @@ if __name__ == '__main__':
         setup_data: dict = default_setup.model_dump(mode='python')
         setup_data['project_number'] = project_number
         setup_data['pid'] = pid
-        setup_form = SetupForm(**setup_data, main_dir=app_settings.main_dir)
+        setup_form = SetupForm(**setup_data)
         try:
             run_curation(setup_form, app_settings)
         except Exception as e:

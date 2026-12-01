@@ -141,7 +141,7 @@ def test_dataset_access_error_should_not_include_underlying_exception_text(monke
 def test_directory_exists_error_should_carry_project_number(tmp_path):
     (tmp_path / 'projects' / 'CUR-1').mkdir(parents=True)
     with pytest.raises(DirectoryExistsError) as exc_info:
-        curation.init_curation(SetupForm(pid='doi:10.1/X', project_number='CUR-1', main_dir=tmp_path))
+        curation.init_curation(SetupForm(pid='doi:10.1/X', project_number='CUR-1'), main_dir=tmp_path)
     assert exc_info.value.params == {'project_number': 'CUR-1'}
 
 
@@ -153,7 +153,7 @@ def test_directory_exists_error_should_carry_project_number(tmp_path):
 def test_init_curation_should_not_log_project_exists_error_itself(tmp_path, error_log_messages):
     (tmp_path / 'projects' / 'CUR-1').mkdir(parents=True)
     with pytest.raises(DirectoryExistsError):
-        curation.init_curation(SetupForm(pid='doi:10.1/X', project_number='CUR-1', main_dir=tmp_path))
+        curation.init_curation(SetupForm(pid='doi:10.1/X', project_number='CUR-1'), main_dir=tmp_path)
     assert error_log_messages == []
 
 
@@ -193,7 +193,7 @@ def test_check_ds_read_access_should_not_log_error_itself(monkeypatch, error_log
 
 
 def _client(monkeypatch, exc: Exception) -> TestClient:
-    async def fail(_body):
+    async def fail(_body, **_dirs):
         raise exc
 
     monkeypatch.setattr(api, 'run_curation', fail)

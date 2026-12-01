@@ -74,6 +74,7 @@ if __name__ in {'__main__', '__mp_main__'}:
     ui.run(
         title=app_settings.app_title,
         favicon=app_settings.app_favicon,
+        host=app_settings.app_host,
         port=app_settings.app_port,
         storage_secret=str(os.urandom(16)),
         reconnect_timeout=app_settings.app_reconnect_timeout,

@@ -24,16 +24,17 @@ from pydatacuration.utils.search_ds_meta import get_dataset_path
 from pydatacuration.utils.utils import check_ds_read_access
 
 
-def init_curation(body: SetupForm) -> None:
+def init_curation(body: SetupForm, main_dir: Path) -> None:
     """Initializes the working directory and database for the curation process.
 
     Args:
         body (SetupForm): The setup form containing the necessary information for initialization.
+        main_dir (Path): The main directory, from the server settings.
 
     Raises:
         DirectoryExistsError: If the working directory already exists and force_delete is not set to True.
     """
-    dir_manager_instance = DirectoryManager.get_dir_manager_instance(body.project_number, Path(body.main_dir))
+    dir_manager_instance = DirectoryManager.get_dir_manager_instance(body.project_number, main_dir)
 
     if dir_manager_instance.project_dir.exists() and not body.force_delete:
         msg = f"Directory {dir_manager_instance.project_dir} already exists. Use 'force_delete=True' to overwrite."
@@ -62,18 +63,19 @@ def _ensure_dataset_read_access(body: SetupForm) -> None:
         raise DatasetAccessError(error_message) from exc
 
 
-async def fetch_curation(body: SetupForm) -> None:
+async def fetch_curation(body: SetupForm, main_dir: Path) -> None:
     """Fetches the dataset for the curation process and saves it to the working directory.
 
     Args:
         body (SetupForm): The setup form containing the necessary information for fetching the dataset.
+        main_dir (Path): The main directory, from the server settings.
     """
-    dir_manager_instance = DirectoryManager.get_dir_manager_instance(body.project_number, Path(body.main_dir))
+    dir_manager_instance = DirectoryManager.get_dir_manager_instance(body.project_number, main_dir)
     db = get_database(db_file=dir_manager_instance.db_path, project_number=body.project_number)
 
     try:
         await asyncio.to_thread(_ensure_dataset_read_access, body)
-        downloader = Downloads.from_setup_form(body)
+        downloader = Downloads.from_setup_form(body, main_dir)
         ds_metadata = await downloader.downloader()
         logger.info(f'Downloaded dataset for PID {body.pid} to {dir_manager_instance.project_dir}')
 
@@ -85,18 +87,16 @@ async def fetch_curation(body: SetupForm) -> None:
         raise
 
 
-def check_curation(body: SetupForm) -> None:
+def check_curation(body: SetupForm, main_dir: Path, res_dir: Path) -> None:
     """Runs the checks for the curation process.
 
     Args:
         body (SetupForm): The setup form containing the necessary information for running the checks.
+        main_dir (Path): The main directory, from the server settings.
+        res_dir (Path): The resources directory, from the server settings.
     """
-    dir_manager_instance = DirectoryManager.get_dir_manager_instance(
-        body.project_number, Path(body.main_dir), res_dir=Path(body.res_dir)
-    )
+    dir_manager_instance = DirectoryManager.get_dir_manager_instance(body.project_number, main_dir, res_dir=res_dir)
     db = get_database(db_file=dir_manager_instance.db_path, project_number=body.project_number)
-
-    res_dir = Path(body.res_dir) if body.res_dir else None
 
     try:
         # Get the checklist content
@@ -129,12 +129,14 @@ def check_curation(body: SetupForm) -> None:
         raise Exception(error_message) from exc
 
 
-async def run_curation(body: SetupForm) -> None:
+async def run_curation(body: SetupForm, main_dir: Path, res_dir: Path) -> None:
     """Runs the entire curation process, including initialization, fetching the dataset, and running the checks.
 
     Args:
         body (SetupForm): The setup form containing the necessary information for running the curation process
+        main_dir (Path): The main directory, from the server settings. Never take it from the request.
+        res_dir (Path): The resources directory, from the server settings. Never take it from the request.
     """
-    await asyncio.to_thread(init_curation, body)
-    await fetch_curation(body)
-    await asyncio.to_thread(check_curation, body)
+    await asyncio.to_thread(init_curation, body, main_dir)
+    await fetch_curation(body, main_dir)
+    await asyncio.to_thread(check_curation, body, main_dir, res_dir)
