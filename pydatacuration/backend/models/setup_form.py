@@ -65,6 +65,9 @@ class SetupForm(SetupBase):
     """Setup form payload. The directories come from the server's AppSettings, never from the form."""
 
     pid: str = Field(min_length=1, description='Dataset persistent identifier, e.g. doi:10.80240/FK2/FCZB4A.')
+    project_number: str = Field(
+        min_length=1, description='Curation project ID, e.g. CUR-999. Letters, numbers, - and _ only.'
+    )
 
     @field_serializer('base_url')
     def serialize_base_url(self, v: HttpUrl | None) -> str | None:  # noqa: PLR6301

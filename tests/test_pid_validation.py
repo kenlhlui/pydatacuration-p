@@ -100,7 +100,7 @@ def test_setup_form_should_accept_pid_matching_custom_pattern(monkeypatch: pytes
     """Test that a custom PID_PATTERNS setting is used by the setup form."""
     monkeypatch.setenv('PID_PATTERNS', r'["perma:\\S+"]')
 
-    assert SetupForm(pid='perma:ABC123').pid == 'perma:ABC123'
+    assert SetupForm(project_number='CUR-1', pid='perma:ABC123').pid == 'perma:ABC123'
 
 
 @pytest.mark.parametrize(

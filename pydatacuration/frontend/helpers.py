@@ -386,7 +386,7 @@ class NiceGUIHelper:  # noqa: PLR0904
             """
             try:
                 dir_manager = DirectoryManager(main_dir=main_dir, project_number=project_number)
-                dir_manager.delete_dir(main_dir / 'projects' / project_number)
+                dir_manager.delete_dir(dir_manager.project_dir)
             except Exception as e:
                 logger.error(f'Error deleting project directory for {project_number}: {e}')
 
@@ -458,8 +458,7 @@ def create_checklist_select(res_dir: Path, current_value: str, on_change=None) -
 
     # Create select without internal label - display capitalized but use lowercase values
     select = (
-        ui
-        .select(
+        ui.select(
             options=checklist_options(res_dir),
             value=current_value,
             validation=lambda v: None if v else t('setup.select_checklist'),

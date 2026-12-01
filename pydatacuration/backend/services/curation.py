@@ -74,7 +74,6 @@ async def fetch_curation(body: SetupForm, main_dir: Path) -> None:
     db = get_database(db_file=dir_manager_instance.db_path, project_number=body.project_number)
 
     try:
-        await asyncio.to_thread(_ensure_dataset_read_access, body)
         downloader = Downloads.from_setup_form(body, main_dir)
         ds_metadata = await downloader.downloader()
         logger.info(f'Downloaded dataset for PID {body.pid} to {dir_manager_instance.project_dir}')
@@ -137,6 +136,8 @@ async def run_curation(body: SetupForm, main_dir: Path, res_dir: Path) -> None:
         main_dir (Path): The main directory, from the server settings. Never take it from the request.
         res_dir (Path): The resources directory, from the server settings. Never take it from the request.
     """
+    # Check access first, so force_delete doesn't delete the old project when the new run can't start
+    await asyncio.to_thread(_ensure_dataset_read_access, body)
     await asyncio.to_thread(init_curation, body, main_dir)
     await fetch_curation(body, main_dir)
     await asyncio.to_thread(check_curation, body, main_dir, res_dir)

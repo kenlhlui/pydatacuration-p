@@ -1,15 +1,23 @@
-"""Test that the app listens on localhost by default and that API clients can't choose server directories."""
+"""Test that the app listens on localhost by default and that clients can't make it use paths outside its folders."""
 
+import asyncio
 from http import HTTPStatus
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from pydatacuration.backend import api
 from pydatacuration.backend.models.app_settings import AppSettings
 from pydatacuration.backend.models.setup_form import SetupForm
+from pydatacuration.backend.services import curation
+from pydatacuration.exceptions import DatasetNotFoundError
+from pydatacuration.frontend import helpers
+from pydatacuration.frontend.helpers import NiceGUIHelper
+from pydatacuration.utils.directory_manager import DirectoryManager
 
 
 @pytest.fixture
@@ -96,3 +104,64 @@ def test_export_word_endpoint_should_ignore_client_main_dir(
     response = api_client.post('/api/export-word', params={'project_number': 'CUR-1', 'main_dir': str(client_dir)})
 
     assert response.status_code == HTTPStatus.NOT_FOUND
+
+
+@pytest.mark.parametrize('project_kwargs', [{'project_number': ''}, {}], ids=['blank', 'omitted'])
+def test_setup_form_should_require_project_number(project_kwargs: dict) -> None:
+    """Test that a submitted form must name a project, so curation never works on MAIN_DIR/projects itself."""
+    with pytest.raises(ValidationError, match='project_number'):
+        SetupForm(pid='doi:10.5072/FK2/ABC', **project_kwargs)
+
+
+@pytest.mark.parametrize('project_payload', [{'project_number': ''}, {}], ids=['blank', 'omitted'])
+def test_run_curation_endpoint_should_not_start_curation_without_project_number(
+    api_client: TestClient, server_dir: Path, monkeypatch: pytest.MonkeyPatch, project_payload: dict
+) -> None:
+    """Test that the API rejects a blank or missing project number before force_delete can delete anything."""
+    calls: list[SetupForm] = []
+
+    async def fake_run_curation(body: SetupForm, **_dirs: Path) -> None:  # noqa: RUF029
+        calls.append(body)
+
+    monkeypatch.setattr(api, 'run_curation', fake_run_curation)
+
+    response = api_client.post(
+        '/api/run-curation', json={'pid': 'doi:10.5072/FK2/ABC', 'force_delete': True, **project_payload}
+    )
+
+    assert (response.status_code, calls) == (HTTPStatus.UNPROCESSABLE_ENTITY, [])
+
+
+def test_run_curation_should_keep_existing_project_when_dataset_access_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test that force_delete doesn't delete the old project when the new run can't reach the dataset."""
+    marker = tmp_path / 'projects' / 'CUR-1' / 'keep.txt'
+    marker.parent.mkdir(parents=True)
+    marker.write_text('old project', encoding='utf-8')
+
+    def deny(*_args: object) -> None:
+        raise DatasetNotFoundError
+
+    monkeypatch.setattr(curation, 'check_ds_read_access', deny)
+    form = SetupForm(pid='doi:10.5072/FK2/ABC', project_number='CUR-1', force_delete=True)
+
+    with pytest.raises(DatasetNotFoundError):
+        asyncio.run(curation.run_curation(form, main_dir=tmp_path, res_dir=tmp_path))
+
+    assert marker.exists()
+
+
+def test_delete_project_should_not_delete_outside_projects_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test that deleting a project named '..' from the UI leaves MAIN_DIR in place."""
+    main_dir = tmp_path / 'workdir'
+    db_file = main_dir / DirectoryManager.DB_SUBDIR / DirectoryManager.DB_FILE_NAME
+    db_file.parent.mkdir(parents=True)
+    db_file.touch()
+    (main_dir / 'projects').mkdir()
+    monkeypatch.setattr(helpers, 'get_db_type', lambda: 'duckdb')
+    monkeypatch.setattr(helpers, 'get_database', lambda **_kwargs: SimpleNamespace(delete_project=lambda _pn: None))
+
+    NiceGUIHelper.delete_project('..', main_dir)
+
+    assert db_file.exists()
