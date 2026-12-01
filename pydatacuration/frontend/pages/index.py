@@ -5,6 +5,7 @@ from html import escape
 from nicegui import ui
 
 from pydatacuration.backend.models.app_settings import AppSettings
+from pydatacuration.frontend.notifications import notify_unhandled_errors
 from pydatacuration.frontend.styles import MAIN_PAGE_HEAD_CSS
 from pydatacuration.frontend.styles import apply_pdc_styles
 from pydatacuration.i18n import t
@@ -21,6 +22,7 @@ app_settings = AppSettings()
 @ui.page('/')
 async def main_page() -> None:
     """Main entrance page to start new project, resume work, or delete project."""
+    notify_unhandled_errors()
     apply_pdc_styles()
 
     # Add custom CSS for main page

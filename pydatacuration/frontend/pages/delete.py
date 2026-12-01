@@ -13,6 +13,9 @@ from pydatacuration.backend.models.app_settings import AppSettings
 from pydatacuration.frontend.helpers import NiceGUIHelper
 from pydatacuration.frontend.helpers import back_to_main_menu_button
 
+# Import the standard pop-up messages
+from pydatacuration.frontend.notifications import notify_unhandled_errors
+
 # Import utility functions for project management pages
 from pydatacuration.frontend.pages.project_table import render_project_table
 
@@ -37,6 +40,7 @@ MAIN_DIR: Path = Path(app_settings.main_dir)
 @ui.page('/delete')
 async def delete_project_page() -> None:
     """Delete project page - shows list of projects with delete buttons."""
+    notify_unhandled_errors()
     apply_pdc_styles()
 
     # Apply the scroll to top button

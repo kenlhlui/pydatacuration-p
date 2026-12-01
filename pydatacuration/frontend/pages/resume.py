@@ -14,6 +14,9 @@ from pydatacuration.backend.models.setup_form import SetupDefaults
 from pydatacuration.frontend.helpers import NiceGUIHelper
 from pydatacuration.frontend.helpers import back_to_main_menu_button
 
+# Import the standard pop-up messages
+from pydatacuration.frontend.notifications import notify_unhandled_errors
+
 # Import utility functions for project management pages
 from pydatacuration.frontend.pages.project_table import render_project_table
 
@@ -36,6 +39,7 @@ MAIN_DIR: Path = Path(app_settings.main_dir)
 @ui.page('/resume')
 async def resume_work_page() -> None:
     """Resume work page - shows list of existing projects."""
+    notify_unhandled_errors()
     apply_pdc_styles()
 
     with ui.column().classes('pdc-container'):

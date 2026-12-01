@@ -18,6 +18,9 @@ from pydatacuration.db.sqlmodels import CheckResult
 from pydatacuration.frontend.helpers import NiceGUIHelper
 from pydatacuration.frontend.models.status_options import load_status_options
 
+# Import the standard pop-up messages
+from pydatacuration.frontend.notifications import notify_unhandled_errors
+
 # Import the reusable elements
 from pydatacuration.frontend.reusable_elements import action_button
 from pydatacuration.frontend.reusable_elements import dropdown_menu
@@ -65,6 +68,7 @@ async def checklist_page(project_number: str, view_only: bool = False) -> None:
         project_number (str): The project number to load data for.
         view_only (bool): If True, disables all interactive elements for read-only viewing.
     """
+    notify_unhandled_errors()
     apply_pdc_styles()
 
     # Initialize the db connection for this project number
