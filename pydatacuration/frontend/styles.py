@@ -757,6 +757,17 @@ code, pre,
     display: none !important;
 }
 
+/* Show the live validation message, in flow between the input and its helper text */
+.pdc-input.q-field--error .q-field__bottom {
+    display: block !important;
+    position: static !important;
+    transform: none !important;
+    min-height: 0 !important;
+    padding: 2px 0 0 !important;
+    font-size: 12px !important;
+    line-height: 1.3 !important;
+}
+
 /* pdc-form-group: layout/spacing only — no input styling */
 .pdc-form-group .q-field,
 .pdc-form-group .q-input {
