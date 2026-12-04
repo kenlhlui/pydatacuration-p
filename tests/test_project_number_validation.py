@@ -134,15 +134,18 @@ def test_project_number_rule_should_return_form_message(value: str, pattern: str
 
 
 @pytest.fixture
-def new_dataset_page(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    """Load the /new page module again with a custom project number pattern.
+def new_dataset_page(monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleType]:
+    """Load the /new page module again with a custom project number pattern, then restore it for later tests.
 
-    Returns:
+    Yields:
         ModuleType: The reloaded page module.
     """
     monkeypatch.setenv('PROJECT_NUMBER_PATTERN', 'CUR-[0-9]+')
     monkeypatch.setenv('PROJECT_NUMBER', '')
-    return importlib.reload(new_dataset)
+    yield importlib.reload(new_dataset)
+    monkeypatch.undo()
+    get_project_number_pattern.cache_clear()
+    importlib.reload(new_dataset)
 
 
 def test_new_dataset_page_should_share_project_number_pattern_with_backend(new_dataset_page: ModuleType) -> None:
