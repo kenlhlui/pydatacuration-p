@@ -261,16 +261,23 @@ def get_ymdhms_timestamp() -> str:
     return datetime.now().strftime('%Y%m%d_%H%M%S')
 
 
-def validate_project_number(value: str) -> str:
-    """Validate project number that only allows letters, numbers, hyphens, and underscores.
+# The project number is a folder name under MAIN_DIR/projects, so this always applies, whatever the pattern setting.
+PROJECT_NUMBER_CHARACTERS = r'[A-Za-z0-9_-]+'
+
+
+def validate_project_number(value: str, pattern: str | None = None) -> str:
+    """Validate that a project number only uses letters, numbers, hyphens and underscores. An empty value passes.
 
     Args:
         value (str): The project number to validate.
+        pattern (str | None): A regular expression the whole project number must also match, with case.
 
     Returns:
         str: The validated project number.
     """
-    if value and not re.fullmatch(r'^[A-Za-z0-9_-]+$', value):
+    if value and not (
+        re.fullmatch(PROJECT_NUMBER_CHARACTERS, value) and (pattern is None or re.fullmatch(pattern, value))
+    ):
         msg = t('setup.project_number_invalid')
         raise ValueError(msg)
     return value

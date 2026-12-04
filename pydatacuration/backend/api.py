@@ -1,10 +1,12 @@
 """API endpoints for the pydatacuration backend."""
 
 import asyncio
+from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi import HTTPException
 from fastapi import Query
+from pydantic import AfterValidator
 
 from pydatacuration.backend.models.app_settings import AppSettings
 from pydatacuration.backend.models.setup_form import SetupForm
@@ -18,6 +20,7 @@ from pydatacuration.exceptions import describe_error
 from pydatacuration.i18n import t
 from pydatacuration.services.exporter import Exporter
 from pydatacuration.utils.directory_manager import DirectoryManager
+from pydatacuration.utils.utils import validate_project_number
 
 
 router = APIRouter()
@@ -51,7 +54,8 @@ async def run_curation_endpoint(body: SetupForm) -> dict[str, str]:
 
 @router.post('/export-word')
 async def export_word_endpoint(
-    project_number: str = Query(...),
+    # Not PROJECT_NUMBER_PATTERN: that only applies to new projects, and this one may predate it
+    project_number: Annotated[str, Query(min_length=1), AfterValidator(validate_project_number)],
     word_template_name: str | None = Query(None),
 ) -> dict[str, str]:
     """Exports the curation report as a Word document saved to the project outputs directory.

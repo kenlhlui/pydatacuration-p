@@ -43,6 +43,19 @@ PID_PATTERNS="[\"doi:10\\\\.[0-9]+(?:\\\\.[0-9]+)*/\\\\S+\", \"hdl:[0-9]+(?:\\\\
 > [!WARNING]
 > Without the outer double quotes, `uv run --env-file .env` can't read the line. It skips `PID_PATTERNS` and every setting after it in the file.
 
+### `PROJECT_NUMBER_PATTERN` values
+`PROJECT_NUMBER_PATTERN` sets which project numbers the new dataset form and `/api/run-curation` accept. It's one [Python regular expression](https://docs.python.org/3/library/re.html#regular-expression-syntax). A project number is accepted if it matches the whole pattern, with case, so you don't need `^` or `$`. The app won't start if the pattern isn't a valid regular expression.
+
+The default, `[A-Za-z0-9_-]+`, accepts letters, numbers, `-` and `_`. Each project number becomes a folder name, so a project number can only ever use those characters, even if the pattern allows others. The pattern can only narrow what's accepted.
+
+For example, to accept only project numbers like `CUR-999`:
+
+```dotenv
+PROJECT_NUMBER_PATTERN=CUR-[0-9]+
+```
+
+The pattern only applies when a project is created. Existing projects whose numbers don't match a newer pattern can still be opened, exported and deleted.
+
 ## Database
 
 The table below is generated from the [`DBSettings` model]({{ repo_blob }}/pydatacuration/db/settings.py), and its names map to environment variables the same way. DuckDB is the default and needs no settings. The `POSTGRES_*` and `DATABASE_URL` settings are only used when `DB_TYPE=postgresql`.

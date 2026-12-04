@@ -166,6 +166,24 @@ def test_run_curation_should_keep_existing_project_when_dataset_access_fails(
     assert marker.exists()
 
 
+def test_init_curation_should_keep_main_dir_when_project_number_is_main_dir_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Test that replacing a project named like MAIN_DIR keeps the database and other projects (GHSA-jgcw-v3hm-f549)."""
+    monkeypatch.setenv('DB_TYPE', 'duckdb')
+    main_dir = tmp_path / 'workdir'
+    other_project = main_dir / 'projects' / 'CUR-1' / 'keep.txt'
+    other_project.parent.mkdir(parents=True)
+    other_project.write_text('other project', encoding='utf-8')
+    form = SetupForm(pid='doi:10.5072/FK2/ABC', project_number='workdir', force_delete=True)
+    curation.init_curation(form, main_dir)
+    db_file = main_dir / DirectoryManager.DB_SUBDIR / DirectoryManager.DB_FILE_NAME
+
+    curation.init_curation(form, main_dir)
+
+    assert (db_file.exists(), other_project.exists()) == (True, True)
+
+
 def test_delete_project_should_not_delete_outside_projects_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that deleting a project named '..' from the UI leaves MAIN_DIR in place."""
     main_dir = tmp_path / 'workdir'
