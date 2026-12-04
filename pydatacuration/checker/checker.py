@@ -104,3 +104,5 @@ class Checker:
         self.file_access_checker.check_restricted_files()
         self.misc_checker.check_depositor_record(collection_alias=self.collection_alias)
         self.misc_checker.check_spelling()
+
+        self.check_result_writer.flush()

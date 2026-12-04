@@ -91,9 +91,8 @@ def write_checklist_items_to_db(db_instance: DatabaseBackend, checklist: Checkli
         checklist (ChecklistYAML): The checklist content to write.
     """
     try:
-        for item in checklist.checklist:
-            logger.debug(f'Writing checklist item to database: {item.id}')
-            db_instance.merge_records_to_table(
+        db_instance.merge_records_batch(
+            [
                 Checklist(
                     project_number=db_instance.project_number,
                     id=item.id,
@@ -106,7 +105,9 @@ def write_checklist_items_to_db(db_instance: DatabaseBackend, checklist: Checkli
                     curator_check_item=item.curator_check_item,
                     check_type=item.check_type,
                 )
-            )
+                for item in checklist.checklist
+            ]
+        )
     except Exception as e:
         logger.error(f'Failed to write checklist to database: {e}')
         raise
