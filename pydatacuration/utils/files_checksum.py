@@ -12,7 +12,9 @@ class FilesChecksum:
 
     @staticmethod
     def _get_md5(file_path: Path | str) -> str:
-        """Generate the MD5 checksum for a given file.
+        """Generate the MD5 checksum for a given file, reading it in chunks.
+
+        MD5 is used because Dataverse stores it; this is an integrity check, not a security control (see #465).
 
         Args:
             file_path (Path | str): The path to the file for which to generate the checksum
@@ -21,7 +23,7 @@ class FilesChecksum:
             str: The MD5 checksum of the file.
         """
         with Path(file_path).open('rb') as f:
-            return hashlib.md5(f.read()).hexdigest()
+            return hashlib.file_digest(f, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
 
     def gen_ds_files_checksum(self, target_dir: Path) -> list:
         """Generate the checksum of the files in the dataset directory.
