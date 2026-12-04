@@ -38,9 +38,19 @@ jobs:
     needs: unit
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      # The app's own database for the PostgreSQL pass of the e2e tests.
+      app-db:
+        image: postgres:18-alpine # Same image as docker-compose.yml.
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # Throwaway database reachable only on the runner, so no password.
+        ports:
+          - 5433:5432 # gdcc/dataverse-action's own Postgres already takes 5432 on the runner.
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       # 127.0.0.1 rather than localhost: downloads bind to IPv4 (pydatacuration/services/api_calls/httpx_client.py).
       E2E_BASE_URL: http://127.0.0.1:8080
+      E2E_DATABASE_URL: postgresql+psycopg://postgres@127.0.0.1:5433/postgres
     steps:
       - uses: actions/checkout@v7
 
@@ -88,15 +98,28 @@ jobs:
         env:
           E2E_API_TOKEN: ${{ steps.dataverse.outputs.api_token }}
           E2E_PID: ${{ steps.seed.outputs.pid }}
-        run: uv run coverage run -m pytest -v tests/e2e --basetemp="$RUNNER_TEMP/pytest"
+        # pytest skips every e2e test when one of these is empty, and the job would still pass.
+        # One Dataverse for both databases: DuckDB, then PostgreSQL. Both always run; the step fails if either fails.
+        run: |
+          for var in E2E_BASE_URL E2E_API_TOKEN E2E_PID; do
+            [ -n "${!var}" ] || { echo "::error::$var is empty, so pytest would skip every e2e test"; exit 1; }
+          done
+          status=0
+          for db in duckdb postgresql; do
+            echo "=== e2e tests on $db ==="
+            E2E_DB_TYPE=$db uv run coverage run -m pytest -v tests/e2e --basetemp="$RUNNER_TEMP/pytest-$db" ||
+              { echo "::error::e2e tests failed on $db"; status=1; }
+          done
+          exit $status
 
       - name: Upload e2e work directory
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: e2e-workdir
-          # Only the e2e work dir (logs, check_results.json, DuckDB, docx), without the downloaded sample files.
+          # Only the e2e work dirs (logs, check_results.json, DuckDB, docx), without the downloaded sample files.
+          # One folder per database: pytest-duckdb/ and pytest-postgresql/.
           path: |
-            ${{ runner.temp }}/pytest/workdir0/
-            !${{ runner.temp }}/pytest/workdir0/projects/*/dataset/files/
+            ${{ runner.temp }}/pytest-*/workdir0/
+            !${{ runner.temp }}/pytest-*/workdir0/projects/*/dataset/files/
           if-no-files-found: ignore

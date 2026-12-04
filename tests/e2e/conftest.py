@@ -48,17 +48,25 @@ def curated_project(tmp_path_factory: pytest.TempPathFactory) -> CuratedProject:
         check_zip=True,
         force_delete=True,
     )
-    try:
-        asyncio.run(run_curation(form, main_dir=main_dir, res_dir=RES_DIR))
-        dirs = DirectoryManager.get_dir_manager_instance(PROJECT_NUMBER, main_dir, res_dir=RES_DIR)
-        db = get_database(db_file=dirs.db_path, project_number=PROJECT_NUMBER)
-        Exporter(db, dirs).export_word()
-    finally:
-        logger.remove(sink_id)  # Keep later unit tests' logs out of e2e.log.
+    with pytest.MonkeyPatch.context() as mp:
+        # The database comes from E2E_DB_TYPE, never from .env, which may point at a real one: environment
+        # variables win over .env, and DATABASE_URL wins over any POSTGRES_* there.
+        db_type = os.environ.get('E2E_DB_TYPE', 'duckdb')
+        mp.setenv('DB_TYPE', db_type)
+        if db_type == 'postgresql':
+            mp.setenv('DATABASE_URL', os.environ['E2E_DATABASE_URL'])
 
-    # read_table_records returns one empty placeholder row when nothing was written; skip it.
-    rows = db.read_check_results()['check_results']
-    results = {row['check_id']: row['results'] for row in rows if row.get('check_id')}
-    (main_dir / 'check_results.json').write_text(json.dumps(results, indent=2), encoding='utf-8')
-    checklist_item_ids = {item.id for item in db.read_checklist()}
+        try:
+            asyncio.run(run_curation(form, main_dir=main_dir, res_dir=RES_DIR))
+            dirs = DirectoryManager.get_dir_manager_instance(PROJECT_NUMBER, main_dir, res_dir=RES_DIR)
+            db = get_database(db_file=dirs.db_path, project_number=PROJECT_NUMBER)
+            Exporter(db, dirs).export_word()
+        finally:
+            logger.remove(sink_id)  # Keep later unit tests' logs out of e2e.log.
+
+        # read_table_records returns one empty placeholder row when nothing was written; skip it.
+        rows = db.read_check_results()['check_results']
+        results = {row['check_id']: row['results'] for row in rows if row.get('check_id')}
+        (main_dir / 'check_results.json').write_text(json.dumps(results, indent=2), encoding='utf-8')
+        checklist_item_ids = {item.id for item in db.read_checklist()}
     return CuratedProject(dirs=dirs, results=results, checklist_item_ids=checklist_item_ids)
