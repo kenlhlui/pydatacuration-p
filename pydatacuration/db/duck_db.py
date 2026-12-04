@@ -1,10 +1,13 @@
 """The module provides a DuckDB backend for the database interface."""
 
 import time
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 from loguru import logger
+from sqlalchemy import Engine
 from sqlmodel import Session
 from sqlmodel import create_engine
 
@@ -33,7 +36,7 @@ class DuckDBBackend(DatabaseBackend):
     # ------------------------------------------------------------------
 
     @contextmanager
-    def get_connection(self):
+    def get_connection(self) -> Generator[tuple[Session, Engine], Any, None]:
         """Get a read-write SQLAlchemy Session + Engine.
 
         Yields:
@@ -48,27 +51,9 @@ class DuckDBBackend(DatabaseBackend):
             session.close()
             engine.dispose()
 
-    @contextmanager
-    def get_readonly_connection(self):
-        """Get a read-only SQLAlchemy Session + Engine.
-
-        Yields:
-            tuple[Session, Engine]: A session and engine for read-only operations.
-        """
-        time.sleep(0.01)
-        engine = create_engine(
-            f'duckdb:///{self.db_file}',
-            echo=False,
-            connect_args={'read_only': True},
-            pool_timeout=10,
-            pool_recycle=300,
-        )
-        session = Session(engine)
-        try:
-            yield session, engine
-        finally:
-            session.close()
-            engine.dispose()
+    # Reads use a read-write connection too: DuckDB refuses to open a file with a different configuration than this
+    # process already has it open with, so a read-only reader would block writes (and the cleanup after a failed run).
+    get_readonly_connection = get_connection
 
     # ------------------------------------------------------------------
     # Backend-specific operations
