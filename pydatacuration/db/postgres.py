@@ -1,28 +1,13 @@
 """PostgreSQL backend for the database interface."""
 
-import functools
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
-from sqlalchemy import Engine
 from sqlmodel import Session
-from sqlmodel import create_engine
 
 from pydatacuration.db.base import DatabaseBackend
-
-
-@functools.cache
-def _get_engine(database_url: str) -> Engine:
-    """Return the process's one pooled engine for this URL: get_database() builds a backend on every call."""
-    return create_engine(
-        database_url,
-        echo=False,
-        pool_size=5,
-        max_overflow=10,
-        pool_timeout=30,
-        pool_recycle=1800,
-    )
+from pydatacuration.db.base import get_engine
 
 
 class PostgreSQLBackend(DatabaseBackend):
@@ -42,7 +27,17 @@ class PostgreSQLBackend(DatabaseBackend):
         """
         super().__init__(project_number)
         self.database_url = database_url
-        self._engine = _get_engine(database_url)
+        self._engine = get_engine(
+            database_url,
+            echo=False,
+            pool_size=5,
+            max_overflow=10,
+            pool_timeout=30,
+            pool_recycle=1800,
+            # The pool lives as long as the app: test each connection on checkout and replace it if the server has
+            # restarted since, instead of failing the operation (reads would log the error and return no data).
+            pool_pre_ping=True,
+        )
 
     # ------------------------------------------------------------------
     # Connection context managers

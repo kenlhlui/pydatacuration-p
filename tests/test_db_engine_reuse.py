@@ -2,12 +2,19 @@
 
 import subprocess
 import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
+import pytest
+
+from pydatacuration.db import base
 from pydatacuration.db import get_database
 
 
 # Never connected to: create_engine() does not connect, and these tests skip the schema check, which would.
 POSTGRES_URL = 'postgresql+psycopg://user@127.0.0.1:1/db'
+THREADS = 8
 
 
 def _engine_of(db):
@@ -39,6 +46,33 @@ def test_should_share_one_engine_when_get_database_is_called_twice_for_the_same_
 
     # Assert
     assert first is second
+
+
+@pytest.mark.parametrize('db_type', ['postgresql', 'duckdb'])
+def test_should_share_one_engine_when_many_threads_call_get_database_at_once(db_type, tmp_path, monkeypatch):
+    # Arrange: a database no other test has used, and a slow create_engine, so every thread asks for it at once.
+    # Curation steps call get_database() from worker threads (asyncio.to_thread).
+    monkeypatch.setenv('DB_TYPE', db_type)
+    monkeypatch.setenv('DATABASE_URL', f'postgresql+psycopg://user@127.0.0.1:1/{tmp_path.name}')
+    real_create_engine = base.create_engine
+
+    def slow_create_engine(*args, **kwargs):
+        time.sleep(0.05)  # Releases the GIL, so the other threads reach the cache before this engine is stored.
+        return real_create_engine(*args, **kwargs)
+
+    monkeypatch.setattr(base, 'create_engine', slow_create_engine)
+    start = threading.Barrier(THREADS)
+
+    def first_call(_):
+        start.wait()
+        return _engine_of(get_database(db_file=tmp_path / 'db.duckdb', check_schema_version=False))
+
+    # Act
+    with ThreadPoolExecutor(THREADS) as pool:
+        engines = list(pool.map(first_call, range(THREADS)))
+
+    # Assert
+    assert len({id(engine) for engine in engines}) == 1
 
 
 def test_should_use_separate_engines_for_different_duckdb_files(tmp_path, monkeypatch):

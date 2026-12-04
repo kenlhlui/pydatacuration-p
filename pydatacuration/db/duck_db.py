@@ -1,6 +1,5 @@
 """The module provides a DuckDB backend for the database interface."""
 
-import functools
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -10,19 +9,9 @@ from loguru import logger
 from sqlalchemy import Engine
 from sqlalchemy.pool import NullPool
 from sqlmodel import Session
-from sqlmodel import create_engine
 
 from pydatacuration.db.base import DatabaseBackend
-
-
-@functools.cache
-def _get_engine(db_file: str) -> Engine:
-    """Return the process's one engine for this file: get_database() builds a backend on every call.
-
-    NullPool closes each connection after use, so between operations other processes (the migration script, the
-    DuckDB CLI) can still open the file. A pooled engine would keep it locked for as long as the app runs.
-    """
-    return create_engine(f'duckdb:///{db_file}', echo=False, poolclass=NullPool)
+from pydatacuration.db.base import get_engine
 
 
 class DuckDBBackend(DatabaseBackend):
@@ -41,7 +30,9 @@ class DuckDBBackend(DatabaseBackend):
         """
         super().__init__(project_number)
         self.db_file = db_file
-        self._engine = _get_engine(str(db_file.resolve()))
+        # NullPool closes each connection after use, so between operations other processes (the migration script,
+        # the DuckDB CLI) can still open the file. A pooled engine would keep it locked for as long as the app runs.
+        self._engine = get_engine(f'duckdb:///{db_file.resolve()}', echo=False, poolclass=NullPool)
 
     # ------------------------------------------------------------------
     # Connection context managers (SQLAlchemy only — no raw duckdb.connect)
