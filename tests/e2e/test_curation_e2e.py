@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from pydatacuration.checklist.utils import get_checklist_content
+
 
 pytestmark = pytest.mark.skipif(
     not all(os.environ.get(var) for var in ('E2E_BASE_URL', 'E2E_API_TOKEN', 'E2E_PID')),
@@ -39,6 +41,11 @@ CHECK_IDS = [
     'termsOfUse',
     'uncommon_file_formats',
     'unsupported_files',
+]
+
+# The items of the checklist conftest.py curates with.
+CHECKLIST_ITEM_IDS = [
+    item.id for item in get_checklist_content('checklist-high.yaml', Path(__file__).parents[2] / 'res').checklist
 ]
 
 BROKEN_FILES = [
@@ -83,6 +90,15 @@ def test_should_write_result_for_every_check(curated_project, check_id):
 
     # Act / Assert
     assert check_id in written_check_ids
+
+
+@pytest.mark.parametrize('item_id', CHECKLIST_ITEM_IDS)
+def test_should_write_every_checklist_item(curated_project, item_id):
+    # Arrange
+    written_item_ids = curated_project.checklist_item_ids
+
+    # Act / Assert
+    assert item_id in written_item_ids
 
 
 @pytest.mark.parametrize('rel_path', BROKEN_FILES)
