@@ -82,6 +82,17 @@ def test_async_download_file_should_write_body_to_file(monkeypatch: pytest.Monke
     assert file_path.read_bytes() == body
 
 
+def test_async_download_file_should_write_file_with_longest_allowed_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _route(monkeypatch, lambda: httpx2.Response(200, content=b'ok'))
+    file_path = tmp_path / ('a' * 251 + '.txt')  # 255 bytes, the longest name ext4, APFS and NTFS allow
+
+    _download(file_path)
+
+    assert file_path.read_bytes() == b'ok'
+
+
 def test_async_download_file_should_write_empty_file_when_body_is_empty(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

@@ -154,8 +154,9 @@ class HTTPXClient:
             params (dict | None): Optional query parameters to include in the request.
         """
         file_path.parent.mkdir(parents=True, exist_ok=True)
-        # A unique name rather than tempfile.mkstemp, which would give the downloaded file owner-only permissions
-        part_path = file_path.with_name(f'{file_path.name}.{uuid.uuid4().hex}.part')
+        # A short unique name, not derived from the destination's name, so a destination name at the filesystem's
+        # 255-byte limit still works; not tempfile.mkstemp, which would give the file owner-only permissions
+        part_path = file_path.with_name(f'.{uuid.uuid4().hex}.part')
         try:
             async with self.semaphore, self._async_client.stream('GET', url, params=params) as response:
                 response.raise_for_status()
