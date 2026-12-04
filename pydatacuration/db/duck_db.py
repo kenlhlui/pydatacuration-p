@@ -1,6 +1,6 @@
 """The module provides a DuckDB backend for the database interface."""
 
-import time
+import functools
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -8,10 +8,21 @@ from typing import Any
 
 from loguru import logger
 from sqlalchemy import Engine
+from sqlalchemy.pool import NullPool
 from sqlmodel import Session
 from sqlmodel import create_engine
 
 from pydatacuration.db.base import DatabaseBackend
+
+
+@functools.cache
+def _get_engine(db_file: str) -> Engine:
+    """Return the process's one engine for this file: get_database() builds a backend on every call.
+
+    NullPool closes each connection after use, so between operations other processes (the migration script, the
+    DuckDB CLI) can still open the file. A pooled engine would keep it locked for as long as the app runs.
+    """
+    return create_engine(f'duckdb:///{db_file}', echo=False, poolclass=NullPool)
 
 
 class DuckDBBackend(DatabaseBackend):
@@ -30,6 +41,7 @@ class DuckDBBackend(DatabaseBackend):
         """
         super().__init__(project_number)
         self.db_file = db_file
+        self._engine = _get_engine(str(db_file.resolve()))
 
     # ------------------------------------------------------------------
     # Connection context managers (SQLAlchemy only — no raw duckdb.connect)
@@ -42,14 +54,11 @@ class DuckDBBackend(DatabaseBackend):
         Yields:
             tuple[Session, Engine]: A session and engine for read-write operations.
         """
-        time.sleep(0.01)  # Small delay to avoid DuckDB file-lock contention
-        engine = create_engine(f'duckdb:///{self.db_file}', echo=False, pool_timeout=10, pool_recycle=300)
-        session = Session(engine)
+        session = Session(self._engine)
         try:
-            yield session, engine
+            yield session, self._engine
         finally:
             session.close()
-            engine.dispose()
 
     # Reads use a read-write connection too: DuckDB refuses to open a file with a different configuration than this
     # process already has it open with, so a read-only reader would block writes (and the cleanup after a failed run).
