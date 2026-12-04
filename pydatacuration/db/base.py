@@ -1,5 +1,6 @@
 """Abstract base class for database backends."""
 
+import threading
 from abc import ABC
 from abc import abstractmethod
 from collections.abc import Generator
@@ -18,6 +19,7 @@ from sqlalchemy.schema import CreateTable
 from sqlmodel import Session
 from sqlmodel import SQLModel
 from sqlmodel import col
+from sqlmodel import create_engine
 from sqlmodel import func
 from sqlmodel import inspect
 from sqlmodel import select
@@ -31,6 +33,22 @@ from pydatacuration.db.sqlmodels import SchemaVersion
 from pydatacuration.db.sqlmodels import TableModel
 from pydatacuration.db.sqlmodels import utc_now
 from pydatacuration.db.sqlmodels import utc_today
+
+
+# One engine per database URL for the whole process: get_database() builds a backend on every call.
+_engines: dict[str, Engine] = {}
+_engines_lock = threading.Lock()
+
+
+def get_engine(url: str, **engine_kwargs: object) -> Engine:
+    """Return the process's engine for this URL, created with engine_kwargs on first use.
+
+    The lock makes threads that ask for a new database at the same time share one engine (and one pool).
+    """
+    with _engines_lock:
+        if url not in _engines:
+            _engines[url] = create_engine(url, **engine_kwargs)
+        return _engines[url]
 
 
 class DatabaseBackend(ABC):  # noqa: PLR0904

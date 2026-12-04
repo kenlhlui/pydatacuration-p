@@ -66,7 +66,9 @@ They run in GitHub Actions ([`.github/workflows/tests.yml`](https://github.com/k
 
 - To iterate on a branch, open a draft PR; every push re-runs the workflow.
 - Follow a run from the terminal with `gh run watch`.
-- Each run uploads an `e2e-workdir` artefact with the logs, `check_results.json`, the DuckDB file and the Word report.
+- The `e2e` job starts Dataverse once, then runs the tests twice: on DuckDB, then on a PostgreSQL service container. Both always run, and the job fails if either fails.
+- Each run uploads an `e2e-workdir` artefact with a `pytest-duckdb` and a `pytest-postgresql` folder: the logs, `check_results.json`, the Word report and, for DuckDB, the database file.
+- The job fails if `E2E_BASE_URL`, `E2E_API_TOKEN` or `E2E_PID` is empty, instead of skipping every test.
 
 Locally, the e2e tests are skipped unless these are set:
 
@@ -75,6 +77,13 @@ Locally, the e2e tests are skipped unless these are set:
 | `E2E_BASE_URL` | Dataverse base URL, host only (e.g. `http://127.0.0.1:8080`) |
 | `E2E_API_TOKEN` | API token that can read the draft dataset and its restricted files |
 | `E2E_PID` | PID of the seeded dataset, printed by `seed_dataverse.py` |
+
+The database comes from these, never from `DB_TYPE` or `DATABASE_URL` in `.env`:
+
+| Variable | Meaning |
+|---|---|
+| `E2E_DB_TYPE` | `duckdb` (default; a temporary file) or `postgresql` |
+| `E2E_DATABASE_URL` | PostgreSQL URL, needed with `E2E_DB_TYPE=postgresql`. The run deletes and rewrites project `E2E-001` there, so use a throwaway database. |
 
 To use another Dataverse you have access to, seed it, then run the tests with the PID it prints:
 
