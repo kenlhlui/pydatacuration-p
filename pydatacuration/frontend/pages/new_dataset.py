@@ -9,6 +9,7 @@ from nicegui import ui
 
 from pydatacuration.backend.models.app_settings import AppSettings
 from pydatacuration.backend.models.app_settings import get_pid_patterns
+from pydatacuration.backend.models.app_settings import get_project_number_pattern
 from pydatacuration.backend.models.setup_form import SetupDefaults
 from pydatacuration.backend.models.setup_form import SetupForm
 from pydatacuration.backend.models.setup_form import validate_setup_form_input
@@ -36,6 +37,7 @@ from pydatacuration.i18n import t
 
 app_settings = AppSettings()
 pid_patterns = get_pid_patterns()  # The same snapshot the backend checks submitted PIDs against
+project_number_pattern = get_project_number_pattern()  # Likewise for project numbers
 setup_defaults = SetupDefaults()
 # Prefill values only: the PID may be blank here, so it isn't validated as a submission.
 default_form = SetupForm.model_construct(**setup_defaults.model_dump())
@@ -211,7 +213,7 @@ async def new_dataset_page() -> None:  # noqa: PLR0914
                 form_data=form_data,
                 key='project_number',
                 placeholder=t('setup.project_number_placeholder'),
-                validation=project_number_rule,
+                validation=lambda v: project_number_rule(v, project_number_pattern),
                 helper_text=t('setup.project_number_helper'),
             )
 

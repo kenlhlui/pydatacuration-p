@@ -16,6 +16,7 @@ from pydantic_settings import BaseSettings
 from pydantic_settings import SettingsConfigDict
 
 from pydatacuration.backend.models.app_settings import get_pid_patterns
+from pydatacuration.backend.models.app_settings import get_project_number_pattern
 from pydatacuration.i18n import t
 from pydatacuration.utils.utils import validate_pid
 from pydatacuration.utils.utils import validate_project_number
@@ -35,7 +36,9 @@ class SetupBase(BaseModel):
         '', description='Dataset persistent identifier, e.g. doi:10.80240/FK2/FCZB4A. Prefills Dataset PID.'
     )
     project_number: str = Field(
-        '', description='Curation project ID, e.g. CUR-999. Letters, numbers, - and _ only. Prefills Project Number.'
+        '',
+        description='Curation project ID, e.g. CUR-999. Letters, numbers, - and _ only, and must match '
+        'PROJECT_NUMBER_PATTERN. Prefills Project Number.',
     )
     collection_alias: str | None = Field(None, description='Prefills Dataverse Collection Alias.')
 
@@ -51,8 +54,8 @@ class SetupBase(BaseModel):
     @field_validator('project_number')
     @classmethod
     def validate_project_number(cls, value: str) -> str:
-        """Validate the project number format."""
-        return validate_project_number(value)
+        """Validate the project number against the PROJECT_NUMBER_PATTERN setting, as loaded at startup."""
+        return validate_project_number(value, get_project_number_pattern())
 
     @field_validator('pid')
     @classmethod
@@ -66,7 +69,9 @@ class SetupForm(SetupBase):
 
     pid: str = Field(min_length=1, description='Dataset persistent identifier, e.g. doi:10.80240/FK2/FCZB4A.')
     project_number: str = Field(
-        min_length=1, description='Curation project ID, e.g. CUR-999. Letters, numbers, - and _ only.'
+        min_length=1,
+        description='Curation project ID, e.g. CUR-999. Letters, numbers, - and _ only, and must match '
+        'PROJECT_NUMBER_PATTERN.',
     )
 
     @field_serializer('base_url')

@@ -355,7 +355,7 @@ class NiceGUIHelper:  # noqa: PLR0904
         Raises:
             Exception: If the project's database records could not be deleted.
         """
-        if not project_number:
+        if not project_number or project_number_rule(project_number) is not None:
             return False, t('projects.invalid_project_number')
 
         def delete_project_records(project_number: str) -> None:
@@ -476,7 +476,7 @@ def create_checklist_select(res_dir: Path, current_value: str, on_change=None) -
 # ============================================================================
 # Validation functions for NiceGUI inputs
 # ============================================================================
-def project_number_rule(v: str) -> str | None:
+def project_number_rule(v: str, pattern: str | None = None) -> str | None:
     """Validate project number input for NiceGUI forms.
 
      - Must not be empty
@@ -484,6 +484,7 @@ def project_number_rule(v: str) -> str | None:
 
     Args:
         v (str): The project number input value.
+        pattern (str | None): The PROJECT_NUMBER_PATTERN setting, for new projects only.
 
     Returns:
         str | None: An error message if validation fails, or None if validation passes.
@@ -491,7 +492,7 @@ def project_number_rule(v: str) -> str | None:
     if not v:
         return t('common.required_field')
     try:
-        validate_project_number(v)
+        validate_project_number(v, pattern)
         return None
     except ValueError as e:
         return str(e)

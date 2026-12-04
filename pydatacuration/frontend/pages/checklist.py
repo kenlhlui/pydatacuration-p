@@ -16,6 +16,7 @@ from pydatacuration.db.sqlmodels import CheckResult
 
 # Import exceptions for error handling
 from pydatacuration.frontend.helpers import NiceGUIHelper
+from pydatacuration.frontend.helpers import project_number_rule
 from pydatacuration.frontend.models.status_options import load_status_options
 
 # Import the standard pop-up messages
@@ -70,6 +71,11 @@ async def checklist_page(project_number: str, view_only: bool = False) -> None:
     """
     notify_unhandled_errors()
     apply_pdc_styles()
+
+    # The project number comes from the URL, so check it's a single folder name before using it
+    if project_number_rule(project_number) is not None:
+        ui.label(t('projects.invalid_project_number'))
+        return
 
     # Initialize the db connection for this project number
     dir_manager = DirectoryManager(MAIN_DIR, project_number=project_number, res_dir=RES_DIR)

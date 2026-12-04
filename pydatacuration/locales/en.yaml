@@ -62,7 +62,7 @@ setup:
   project_number_label: "Project Number *"
   project_number_placeholder: "PROJECT-123"
   project_number_helper: "Curation project ID (e.g., CUR-999). Use only letters, numbers, -, and _. No spaces or other characters."
-  project_number_invalid: "Project number must only contain letters, numbers, hyphens, and underscores."
+  project_number_invalid: "Enter a project number in the accepted format. Only letters, numbers, hyphens (-) and underscores (_) are allowed."
   curator_name_label: "Curator Name *"
   curator_name_placeholder: "Enter your name"
   curator_name_helper: "The name of the curator responsible for this curation project."

@@ -13,6 +13,7 @@ from pydantic_settings import SettingsConfigDict
 from pydatacuration.backend.models.directory_defaults import DirectoryDefaults
 from pydatacuration.i18n import available_locales
 from pydatacuration.utils.utils import DEFAULT_PID_PATTERNS
+from pydatacuration.utils.utils import PROJECT_NUMBER_CHARACTERS
 
 
 allowed_logging_levels = Literal[
@@ -63,7 +64,43 @@ class PidSettings(BaseSettings):
         return v
 
 
-class AppSettings(PidSettings, DirectoryDefaults):
+class ProjectNumberSettings(BaseSettings):
+    """The project number setting, kept apart so checking a project number doesn't need the app's directories."""
+
+    model_config = SettingsConfigDict(
+        env_file='.env',
+        env_file_encoding='utf-8',
+        case_sensitive=False,
+        extra='ignore',
+    )
+
+    project_number_pattern: str = Field(
+        PROJECT_NUMBER_CHARACTERS,
+        description='Regular expression for accepted new project numbers. A project number is accepted if it fully '
+        'matches it, with case. Project numbers can only ever use letters, numbers, - and _, whatever this allows.',
+    )
+
+    @field_validator('project_number_pattern')
+    @classmethod
+    def validate_project_number_pattern(cls, v: str) -> str:
+        """Validate that the project number pattern is a valid regular expression.
+
+        Args:
+            v (str): The pattern to validate.
+
+        Returns:
+            str: The validated pattern.
+
+        """
+        try:
+            re.compile(v)
+        except re.error as e:
+            msg = f'Invalid project number pattern {v!r}: {e}'
+            raise ValueError(msg) from e
+        return v
+
+
+class AppSettings(PidSettings, ProjectNumberSettings, DirectoryDefaults):
     """Application runtime settings."""
 
     app_host: str = Field(
@@ -127,3 +164,13 @@ def get_pid_patterns() -> list[str]:
         list[str]: The accepted PID patterns.
     """
     return PidSettings().pid_patterns
+
+
+@cache
+def get_project_number_pattern() -> str:
+    """Return the project number pattern loaded on first use, shared by the /new page and the backend.
+
+    Returns:
+        str: The accepted project number pattern.
+    """
+    return ProjectNumberSettings().project_number_pattern
