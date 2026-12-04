@@ -78,7 +78,9 @@ async def fetch_curation(body: SetupForm, main_dir: Path) -> None:
         ds_metadata = await downloader.downloader()
         logger.info(f'Downloaded dataset for PID {body.pid} to {dir_manager_instance.project_dir}')
 
-        VerifyDownloadFiles(ds_metadata=ds_metadata, directory_manager_instance=dir_manager_instance).verify()
+        # Hashing large files takes a while, so run it in a worker thread to keep the event loop responsive
+        verifier = VerifyDownloadFiles(ds_metadata=ds_metadata, directory_manager_instance=dir_manager_instance)
+        await asyncio.to_thread(verifier.verify)
 
     except Exception:
         db.delete_project(body.project_number)

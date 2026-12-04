@@ -85,11 +85,11 @@ def test_get_data_file_async_should_skip_unsafe_path(
     """Unsafe file paths are skipped before any download or write happens."""
     calls: list[str] = []
 
-    async def fake_stream(url: str, **_kwargs) -> bytes:
+    async def fake_download(url: str, file_path: Path, **_kwargs) -> None:
         calls.append(url)
-        return b'payload'
+        file_path.write_bytes(b'payload')
 
-    monkeypatch.setattr(downloads.httpx_client, 'async_stream_files', fake_stream)
+    monkeypatch.setattr(downloads.httpx_client, 'async_download_file', fake_download)
 
     result = asyncio.run(downloads._get_data_file_async('1', file_path.format(tmp=tmp_path)))
 
@@ -99,10 +99,11 @@ def test_get_data_file_async_should_skip_unsafe_path(
 def test_get_data_file_async_should_write_safe_path(downloads: Downloads, monkeypatch: pytest.MonkeyPatch) -> None:
     """Safe file paths are downloaded and written under files_dir."""
 
-    async def fake_stream(url: str, **_kwargs) -> bytes:
-        return b'payload'
+    async def fake_download(url: str, file_path: Path, **_kwargs) -> None:
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        file_path.write_bytes(b'payload')
 
-    monkeypatch.setattr(downloads.httpx_client, 'async_stream_files', fake_stream)
+    monkeypatch.setattr(downloads.httpx_client, 'async_download_file', fake_download)
 
     result = asyncio.run(downloads._get_data_file_async('1', 'sub/a.txt'))
 
@@ -119,12 +120,12 @@ def _stub_network(downloads: Downloads, monkeypatch: pytest.MonkeyPatch, ds_meta
     """Stub the metadata and file requests; return the list that records file request URLs."""
     calls: list[str] = []
 
-    async def fake_stream(url: str, **_kwargs) -> bytes:
+    async def fake_download(url: str, file_path: Path, **_kwargs) -> None:
         calls.append(url)
-        return b'payload'
+        file_path.write_bytes(b'payload')
 
     monkeypatch.setattr(downloads.dv_api_calls, 'get_ds_metadata', lambda _pid: ds_metadata)
-    monkeypatch.setattr(downloads.httpx_client, 'async_stream_files', fake_stream)
+    monkeypatch.setattr(downloads.httpx_client, 'async_download_file', fake_download)
     return calls
 
 
