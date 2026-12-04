@@ -3,6 +3,7 @@
 from abc import ABC
 from abc import abstractmethod
 from collections.abc import Generator
+from collections.abc import Sequence
 from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
@@ -149,6 +150,20 @@ class DatabaseBackend(ABC):  # noqa: PLR0904
                 session.commit()
         except Exception as e:
             logger.error(f'Error merging records to table {sqlmodel.__tablename__}: {e}')
+
+    def merge_records_batch(self, records: Sequence[SQLModel]) -> None:
+        """Merge records into their tables in one transaction (upsert by primary key).
+
+        Unlike ``merge_records_to_table``, errors are raised: one failed record undoes the whole batch.
+
+        Args:
+            records (Sequence[SQLModel]): The SQLModel instances to merge.
+        """
+        logger.debug(f'Merging {len(records)} records in one transaction')
+        with self.get_connection() as (session, _engine):
+            for record in records:
+                session.merge(record)
+            session.commit()
 
     # Question: This function is not used anywhere. Do we want to keep it?
     def write_records_to_table(self, sqlmodel: SQLModel) -> None:

@@ -22,10 +22,11 @@ RES_DIR = Path('res')
 
 @dataclass(frozen=True)
 class CuratedProject:
-    """Outcome of one curation run: its directories and the check results keyed by check_id."""
+    """Outcome of one curation run: its directories, the check results keyed by check_id and the checklist item IDs."""
 
     dirs: DirectoryManager
     results: dict[str, list]
+    checklist_item_ids: set[str]
 
 
 @pytest.fixture(scope='session')
@@ -59,4 +60,5 @@ def curated_project(tmp_path_factory: pytest.TempPathFactory) -> CuratedProject:
     rows = db.read_check_results()['check_results']
     results = {row['check_id']: row['results'] for row in rows if row.get('check_id')}
     (main_dir / 'check_results.json').write_text(json.dumps(results, indent=2), encoding='utf-8')
-    return CuratedProject(dirs=dirs, results=results)
+    checklist_item_ids = {item.id for item in db.read_checklist()}
+    return CuratedProject(dirs=dirs, results=results, checklist_item_ids=checklist_item_ids)
