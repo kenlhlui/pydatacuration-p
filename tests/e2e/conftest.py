@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from db_choice import e2e_db_env
 from loguru import logger
 
 from pydatacuration.backend.models.setup_form import SetupForm
@@ -32,10 +33,10 @@ class CuratedProject:
 @pytest.fixture(scope='session')
 def curated_project(tmp_path_factory: pytest.TempPathFactory) -> CuratedProject:
     """Curate the seeded dataset and export the Word report, once per test session."""
+    db_env = e2e_db_env()  # First: a missing database setting stops the run before anything is set up.
     main_dir = tmp_path_factory.mktemp('workdir')
     logs_dir = main_dir / 'logs'
     logs_dir.mkdir()
-    sink_id = logger.add(logs_dir / 'e2e.log', level='DEBUG')  # The pipeline deletes the project dir on failure.
 
     form = SetupForm(
         base_url=os.environ['E2E_BASE_URL'],
@@ -49,13 +50,11 @@ def curated_project(tmp_path_factory: pytest.TempPathFactory) -> CuratedProject:
         force_delete=True,
     )
     with pytest.MonkeyPatch.context() as mp:
-        # The database comes from E2E_DB_TYPE, never from .env, which may point at a real one: environment
-        # variables win over .env, and DATABASE_URL wins over any POSTGRES_* there.
-        db_type = os.environ.get('E2E_DB_TYPE', 'duckdb')
-        mp.setenv('DB_TYPE', db_type)
-        if db_type == 'postgresql':
-            mp.setenv('DATABASE_URL', os.environ['E2E_DATABASE_URL'])
+        for name, value in db_env.items():  # Never the database in .env, which may be a real one.
+            mp.setenv(name, value)
 
+        # Added just before the try, so every failure after it still removes it.
+        sink_id = logger.add(logs_dir / 'e2e.log', level='DEBUG')  # The pipeline deletes the project dir on failure.
         try:
             asyncio.run(run_curation(form, main_dir=main_dir, res_dir=RES_DIR))
             dirs = DirectoryManager.get_dir_manager_instance(PROJECT_NUMBER, main_dir, res_dir=RES_DIR)
