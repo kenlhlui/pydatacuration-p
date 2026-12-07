@@ -52,6 +52,14 @@ def _read_media(path: Path) -> None:
         raise ValueError(stderr.decode(errors='replace'))
 
 
+def _is_transport_stream(path: Path) -> bool:
+    # MPEG-TS packets start with the sync byte 0x47 and are 188 bytes long, or 192 with a 4-byte prefix in the M2TS
+    # files that cameras save as .mts.
+    with path.open('rb') as f:
+        head = f.read(200)
+    return head[0:1] == head[188:189] == b'\x47' or head[4:5] == head[196:197] == b'\x47'
+
+
 def _read_shapefile(path: Path) -> None:
     with shapefile.Reader(path):
         pass
@@ -102,10 +110,14 @@ class FilesOpener:
             tuple: (True, file) if it opens, (False, file) if not, and (None, file) if it is missing or unsupported.
         """
         path = Path(self.file)
-        read = READERS.get(path.suffix.lower())
+        suffix = path.suffix.lower()
+        read = READERS.get(suffix)
         if read is None or not path.is_file():
             return None, self.file
         try:
+            # TypeScript source files share these suffixes with MPEG transport streams.
+            if suffix in {'.ts', '.mts'} and not _is_transport_stream(path):
+                return None, self.file
             read(path)
         except Exception as e:  # Any failure means the file cannot be opened.
             logger.error(f'Error reading {path.name}: {e}')

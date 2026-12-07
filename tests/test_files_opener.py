@@ -3,10 +3,12 @@
 import shutil
 from pathlib import Path
 
+import ffmpeg
 import netCDF4
 import pandas as pd
 import pytest
 import shapefile
+from odf.opendocument import OpenDocument
 from odf.opendocument import OpenDocumentText
 from pyreadstat import pyreadstat
 
@@ -137,3 +139,35 @@ def test_should_not_check_text_document_as_spreadsheet(tmp_path: Path) -> None:
     status, _ = FilesOpener(path).open_file()
 
     assert status is None
+
+
+def test_should_not_check_formula_document_as_spreadsheet(tmp_path: Path) -> None:
+    # .odf is OpenDocument Formula (LibreOffice Math), which the spreadsheet reader would report as damaged.
+    path = tmp_path / 'formula.odf'
+    OpenDocument('application/vnd.oasis.opendocument.formula').save(path)
+
+    status, _ = FilesOpener(path).open_file()
+
+    assert status is None
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize('suffix', ['.ts', '.mts'])
+def test_should_not_check_typescript_file_as_media(tmp_path: Path, suffix: str) -> None:
+    path = tmp_path / f'index{suffix}'
+    path.write_text('export const answer: number = 42;\n')
+
+    status, _ = FilesOpener(path).open_file()
+
+    assert status is None
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(('suffix', 'm2ts_mode'), [('.ts', 0), ('.mts', 1)])
+def test_should_return_true_for_valid_transport_stream(tmp_path: Path, suffix: str, m2ts_mode: int) -> None:
+    # Remuxed without re-encoding; M2TS mode writes the 192-byte packets that cameras save as .mts.
+    path = tmp_path / f'audio{suffix}'
+    source = ffmpeg.input(str(AUDIO_SAMPLES / 'sample_mp3_audio.mp3'))
+    source.output(str(path), c='copy', f='mpegts', mpegts_m2ts_mode=m2ts_mode).run(quiet=True)
+
+    assert FilesOpener(path).open_file() == (True, path)
