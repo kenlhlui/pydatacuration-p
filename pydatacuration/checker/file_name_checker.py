@@ -135,7 +135,7 @@ class FileNameChecker:
             _, has_special_char = self._check_special_char(file_name)
             if has_special_char:
                 logger.info(f'Special characters found in the filename: {file_rel_path}')
-                special_char_files.append(str(file_rel_path))
+                special_char_files.append(file_rel_path.as_posix())
 
         # Check special characters in file names and write to db
         self.check_result_writer.write(
@@ -153,7 +153,7 @@ class FileNameChecker:
             _, is_missing_ext = self._check_file_ext(file_name)
             if is_missing_ext:
                 logger.info(f'File extension not found: {file_rel_path}')
-                missing_ext_files.append(str(file_rel_path))
+                missing_ext_files.append(file_rel_path.as_posix())
 
         # Check missing file extension and write to db
         self.check_result_writer.write(
@@ -172,7 +172,7 @@ class FileNameChecker:
             _, is_readme = self._check_readme_file_existence(file_name)
             if is_readme:
                 logger.info(f'README file found: {file_rel_path}')
-                readme_files.append(str(file_rel_path))
+                readme_files.append(file_rel_path.as_posix())
 
         # Check README files and write to db
         self.check_result_writer.write(

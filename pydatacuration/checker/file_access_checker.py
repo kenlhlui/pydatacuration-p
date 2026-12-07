@@ -26,7 +26,7 @@ class FileAccessChecker:
                     file_name = get_file_name_from_file_list_metadata(file)
                     file_rel_path = get_file_rel_path_from_file_list_metadata(file, file_name)
                     logger.info(f'Restricted file found: {file_rel_path}')
-                    restricted_files.append(str(file_rel_path))
+                    restricted_files.append(file_rel_path.as_posix())
 
         self.check_result_writer.write(
             check_id='restricted_files',
