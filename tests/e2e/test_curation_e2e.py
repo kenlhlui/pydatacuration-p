@@ -162,7 +162,7 @@ def test_should_flag_missing_extension(curated_project):
 
 def test_should_extract_zip_contents(curated_project):
     # Arrange
-    extracted_dir = curated_project.dirs.files_dir / '__UNZIPED_FILES__' / 'png_in_a_zip_file_ZIP'
+    extracted_dir = curated_project.dirs.extracted_files_dir / 'png_in_a_zip_file.zip'
 
     # Act
     extracted_pngs = list(extracted_dir.rglob('*.png'))

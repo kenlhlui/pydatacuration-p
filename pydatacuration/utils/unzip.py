@@ -11,6 +11,22 @@ import py7zr
 from loguru import logger
 
 
+TAR_EXTENSIONS = ('.tar', '.tar.gz', '.tgz', '.tar.bz2', '.tbz2', '.tar.xz', '.txz')
+ARCHIVE_EXTENSIONS = (*TAR_EXTENSIONS, '.gz', '.bz2', '.xz', '.7z', '.zip')
+
+
+def is_archive(path: str | Path) -> bool:
+    """Tell from its name, ignoring case, whether Unzipper can extract a file.
+
+    Args:
+        path (str | Path): The file's path.
+
+    Returns:
+        bool: True if the name ends with one of ARCHIVE_EXTENSIONS.
+    """
+    return Path(path).name.lower().endswith(ARCHIVE_EXTENSIONS)
+
+
 class Unzipper:
     """This class is used to unzip files."""
 
@@ -31,21 +47,17 @@ class Unzipper:
 
     def _extract_tar(self) -> None:
         """Extract tar files and compressed files."""
-        name = self.zip_file.name
+        name = self.zip_file.name.lower()
 
-        # Handle tar archives. filter='data' refuses members that would land outside output_dir, such as '../x'.
-        if name.endswith('.tar'):
-            with tarfile.open(self.zip_file, 'r') as tar_ref:
+        # Handle tar archives, with the compression read from the content. filter='data' refuses members that would
+        # land outside output_dir, such as '../x'.
+        if name.endswith(TAR_EXTENSIONS):
+            with tarfile.open(self.zip_file, 'r:*') as tar_ref:
                 tar_ref.extractall(path=self.output_dir, filter='data')
-        elif name.endswith(('.tar.gz', '.tgz')):
-            with tarfile.open(self.zip_file, 'r:gz') as tar_ref:
-                tar_ref.extractall(path=self.output_dir, filter='data')
-        elif name.endswith(('.tar.bz2', '.tbz2')):
-            with tarfile.open(self.zip_file, 'r:bz2') as tar_ref:
-                tar_ref.extractall(path=self.output_dir, filter='data')
-        elif name.endswith(('.tar.xz', '.txz')):
-            with tarfile.open(self.zip_file, 'r:xz') as tar_ref:
-                tar_ref.extractall(path=self.output_dir, filter='data')
+                # Extraction stops at the end of the tar data, before the checksum that ends a compressed stream. Read
+                # on to it, so that a truncated or corrupted .tar.gz fails here.
+                while tar_ref.fileobj.read(1024 * 1024):
+                    pass
         # Handle single compressed files
         elif name.endswith('.gz'):
             output_file = self.output_dir / self.zip_file.stem
@@ -85,16 +97,13 @@ class Unzipper:
         # Create output directory if it doesn't exist
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
-        name = self.zip_file.name
+        name = self.zip_file.name.lower()
 
         if name.endswith('.zip'):
             self._unzip()
         elif name.endswith('.7z'):
             self._extract_7z()
-        elif any(
-            name.endswith(ext)
-            for ext in ['.tar', '.tar.gz', '.tgz', '.tar.bz2', '.tbz2', '.tar.xz', '.txz', '.gz', '.bz2', '.xz']
-        ):
+        elif is_archive(name):
             self._extract_tar()
         else:
             logger.warning(f'Unsupported archive format: {self.zip_file}')

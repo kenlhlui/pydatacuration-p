@@ -34,6 +34,7 @@ class DirectoryManager:
             'dataset/files': 'dataset/files',
             'dataset/metadata': 'dataset/metadata',
             'dataset/temp': 'dataset/temp',
+            'dataset/extracted_files': 'dataset/extracted_files',
             'outputs': 'outputs',
             'outputs/reports': 'outputs/reports',
         }
@@ -251,6 +252,11 @@ class DirectoryManager:
     def files_dir(self) -> Path:
         """Get files directory of a project path."""
         return self.get_dir('dataset/files')
+
+    @property
+    def extracted_files_dir(self) -> Path:
+        """Get the directory of a project's files extracted from archives, kept apart from the downloaded files."""
+        return self.get_dir('dataset/extracted_files')
 
     @property
     def main_dir_path(self) -> Path:
