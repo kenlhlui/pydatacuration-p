@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import contextlib
+import io
+import tarfile
 import zipfile
 from pathlib import Path
 
@@ -37,3 +40,21 @@ def test_main_unzips_and_returns_extracted_paths(tmp_path: Path, zip_file_name: 
 
     assert (out_dir / 'a.txt').exists()
     assert (out_dir / 'nested' / 'b.txt').exists()
+    assert sorted(extracted) == [Path('a.txt'), Path('nested/b.txt')]
+
+
+@pytest.mark.parametrize(
+    ('name', 'mode'), [('evil.tar', 'w'), ('evil.tar.gz', 'w:gz'), ('evil.tar.bz2', 'w:bz2'), ('evil.tar.xz', 'w:xz')]
+)
+def test_should_not_extract_tar_member_outside_output_dir(tmp_path: Path, name: str, mode: str) -> None:
+    """An archive cannot write files outside the folder it is extracted into."""
+    archive = tmp_path / name
+    with tarfile.open(archive, mode) as tar:
+        member = tarfile.TarInfo('../escaped.txt')
+        member.size = 1
+        tar.addfile(member, io.BytesIO(b'x'))
+
+    with contextlib.suppress(tarfile.TarError):
+        Unzipper(archive, tmp_path / 'out').main()
+
+    assert not (tmp_path / 'escaped.txt').exists()

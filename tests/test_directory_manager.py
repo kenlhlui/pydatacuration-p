@@ -253,6 +253,7 @@ def test_list_directories(tmp_path: Path) -> None:
         'dataset/files': 'dataset/files',
         'dataset/metadata': 'dataset/metadata',
         'dataset/temp': 'dataset/temp',
+        'dataset/extracted_files': 'dataset/extracted_files',
         'outputs': 'outputs',
         'outputs/reports': 'outputs/reports',
     }

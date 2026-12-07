@@ -107,7 +107,7 @@ class FileFormatChecker:
                 if file_ext.startswith('.') and file_ext not in self.common_file_format_tuple:
                     file_abs_path = Path(self.directory_manager.files_dir, file_rel_path)
                     logger.info(f'File is not a common file format: {file_abs_path}')
-                    uncommon_format_files.append(str(file_rel_path))
+                    uncommon_format_files.append(file_rel_path.as_posix())
         else:
             logger.error('No common file format found in the res directory. Skipping this check.')
 
