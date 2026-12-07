@@ -15,6 +15,7 @@ from loguru import logger
 from PIL import Image
 from pyreadstat import ReadstatError
 from pyreadstat import pyreadstat
+from python_calamine import CalamineError
 
 from pydatacuration.utils.ffmepg_file_formats import FFmpegFileFormats
 
@@ -83,9 +84,8 @@ class FilesOpener:
             tuple: (bool, str) indicating success and the file path.
         """
         try:
-            # Reading one column still parses every row, so a truncated file fails, without loading the whole table.
-            _, meta = pyreadstat.read_sav(self.file, metadataonly=True)
-            pyreadstat.read_sav(self.file, usecols=meta.column_names[:1])
+            # usecols=[] still parses every row, so a truncated file fails, but keeps no values.
+            pyreadstat.read_sav(self.file, usecols=[])
             return True, self.file
         except (ReadstatError, OSError) as e:
             logger.error(f'Error reading SAV file: {e}')
@@ -130,9 +130,8 @@ class FilesOpener:
             tuple: (bool, str) indicating success and the file path.
         """
         try:
-            # Reading one column still parses every row, so a truncated file fails, without loading the whole table.
-            _, meta = pyreadstat.read_dta(self.file, metadataonly=True)
-            pyreadstat.read_dta(self.file, usecols=meta.column_names[:1])
+            # usecols=[] still parses every row, so a truncated file fails, but keeps no values.
+            pyreadstat.read_dta(self.file, usecols=[])
             return True, self.file
         except (ReadstatError, OSError) as e:
             logger.error(f'Error reading DTA file: {e}')
@@ -192,11 +191,13 @@ class FilesOpener:
             tuple: (bool, str) indicating success and the file path.
         """
         try:
-            df = pd.read_excel(self.file, nrows=1)
+            # nrows only limits parsing for openpyxl (.xlsx); the default ODS reader still loads the whole workbook.
+            engine = 'calamine' if Path(self.file).suffix.lower() == '.ods' else None
+            df = pd.read_excel(self.file, nrows=1, engine=engine)
             if df is not None:
                 return True, self.file
             return False, self.file
-        except (pd.errors.ParserError, OSError, ValueError, zipfile.BadZipFile) as e:
+        except (pd.errors.ParserError, OSError, ValueError, zipfile.BadZipFile, CalamineError) as e:
             logger.error(f'Error reading spreadsheet file: {e}')
             return False, self.file
 
