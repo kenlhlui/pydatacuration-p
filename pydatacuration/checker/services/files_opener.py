@@ -1,6 +1,7 @@
 """Open different file types."""
 
 import csv
+import zipfile
 from pathlib import Path
 
 import ffmpeg
@@ -68,7 +69,8 @@ class FilesOpener:
             tuple: (bool, str) indicating success and the file path.
         """
         try:
-            nc.Dataset(self.file, 'r')
+            with nc.Dataset(self.file, 'r'):
+                pass
             return True, self.file
         except (Exception, OSError) as e:
             logger.error(f'Error reading NetCDF file: {e}')
@@ -81,8 +83,10 @@ class FilesOpener:
             tuple: (bool, str) indicating success and the file path.
         """
         try:
-            sav_file = pyreadstat.read_sav(self.file)
-            return True, sav_file
+            # Reading one column still parses every row, so a truncated file fails, without loading the whole table.
+            _, meta = pyreadstat.read_sav(self.file, metadataonly=True)
+            pyreadstat.read_sav(self.file, usecols=meta.column_names[:1])
+            return True, self.file
         except (ReadstatError, OSError) as e:
             logger.error(f'Error reading SAV file: {e}')
             return False, self.file
@@ -126,8 +130,10 @@ class FilesOpener:
             tuple: (bool, str) indicating success and the file path.
         """
         try:
-            dta_file = pyreadstat.read_dta(self.file)
-            return True, dta_file
+            # Reading one column still parses every row, so a truncated file fails, without loading the whole table.
+            _, meta = pyreadstat.read_dta(self.file, metadataonly=True)
+            pyreadstat.read_dta(self.file, usecols=meta.column_names[:1])
+            return True, self.file
         except (ReadstatError, OSError) as e:
             logger.error(f'Error reading DTA file: {e}')
             return False, self.file
@@ -149,7 +155,8 @@ class FilesOpener:
         try:
             stderr = (
                 ffmpeg.input(self.file)
-                .output('null', f='null')
+                # Read every packet without decoding frames: still catches truncated files, at a fraction of the cost.
+                .output('null', f='null', c='copy')
                 .global_args('-v', 'error')
                 .run(capture_stdout=False, capture_stderr=True)
             )
@@ -186,11 +193,11 @@ class FilesOpener:
             tuple: (bool, str) indicating success and the file path.
         """
         try:
-            df = pd.read_excel(self.file)
+            df = pd.read_excel(self.file, nrows=1)
             if df is not None:
                 return True, self.file
             return False, self.file
-        except (pd.errors.ParserError, OSError, ValueError) as e:
+        except (pd.errors.ParserError, OSError, ValueError, zipfile.BadZipFile) as e:
             logger.error(f'Error reading spreadsheet file: {e}')
             return False, self.file
 
