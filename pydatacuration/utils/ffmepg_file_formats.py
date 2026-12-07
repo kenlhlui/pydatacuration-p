@@ -62,7 +62,8 @@ class FFmpegFileFormats:
             output = result.stdout
             formats = parse_ffmpeg_formats(output)
 
-            format_extensions = [f['format_name'] for f in formats]
+            # A format can be listed under several names, e.g. 'mov,mp4,m4a,3gp,3g2,mj2'.
+            format_extensions = [name for f in formats for name in f['format_name'].split(',')]
             # Add '.' prefix to the format extensions
             return ['.' + ext for ext in format_extensions]
 

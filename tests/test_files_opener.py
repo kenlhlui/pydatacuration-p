@@ -6,6 +6,8 @@ from pathlib import Path
 import netCDF4
 import pandas as pd
 import pytest
+import shapefile
+from odf.opendocument import OpenDocumentText
 from pyreadstat import pyreadstat
 
 from pydatacuration.checker.services.files_opener import FilesOpener
@@ -118,3 +120,20 @@ def test_should_return_false_for_media_file_with_corrupted_frames() -> None:
     status, _ = FilesOpener(AUDIO_SAMPLES / 'sample_mp3_audio.corrupted.mp3').open_file()
 
     assert status is False
+
+
+def test_should_return_true_for_shapefile_without_records(tmp_path: Path) -> None:
+    with shapefile.Writer(tmp_path / 'empty', shapeType=shapefile.POINT) as writer:
+        writer.field('name', 'C')
+    path = tmp_path / 'empty.shp'
+
+    assert FilesOpener(path).open_file() == (True, path)
+
+
+def test_should_not_check_text_document_as_spreadsheet(tmp_path: Path) -> None:
+    path = tmp_path / 'document.odt'
+    OpenDocumentText().save(path)
+
+    status, _ = FilesOpener(path).open_file()
+
+    assert status is None
