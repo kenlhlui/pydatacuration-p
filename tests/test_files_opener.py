@@ -77,6 +77,19 @@ def webm_file(tmp_path: Path) -> Path:
     return path
 
 
+@pytest.fixture
+def mp3_with_zeroed_bytes(tmp_path: Path) -> Path:
+    # Same size as the original, with 1 KB overwritten mid-file, like the e2e corrupted mp3 sample.
+    # The container still reads cleanly, so only decoding the frames finds the damage.
+    path = tmp_path / 'tone.mp3'
+    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=5', path], check=True)
+    data = bytearray(path.read_bytes())
+    middle = len(data) // 2
+    data[middle : middle + 1024] = bytes(1024)
+    path.write_bytes(data)
+    return path
+
+
 def test_should_return_file_path_for_valid_stats_file(stats_file: Path) -> None:
     assert FilesOpener(stats_file).open_file() == (True, stats_file)
 
@@ -116,5 +129,12 @@ def test_should_return_true_for_valid_media_file(webm_file: Path) -> None:
 @needs_ffmpeg
 def test_should_return_false_for_truncated_media_file(webm_file: Path) -> None:
     status, _ = FilesOpener(_truncated_copy(webm_file)).open_file()
+
+    assert status is False
+
+
+@needs_ffmpeg
+def test_should_return_false_for_media_file_with_corrupted_frames(mp3_with_zeroed_bytes: Path) -> None:
+    status, _ = FilesOpener(mp3_with_zeroed_bytes).open_file()
 
     assert status is False

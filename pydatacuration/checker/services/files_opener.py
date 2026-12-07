@@ -155,8 +155,7 @@ class FilesOpener:
         try:
             stderr = (
                 ffmpeg.input(self.file)
-                # Read every packet without decoding frames: still catches truncated files, at a fraction of the cost.
-                .output('null', f='null', c='copy')
+                .output('null', f='null')
                 .global_args('-v', 'error')
                 .run(capture_stdout=False, capture_stderr=True)
             )
