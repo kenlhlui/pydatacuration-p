@@ -1,3 +1,26 @@
+## 0.6.0 (2026-12-07)
+
+### Feat
+
+- add regex check for the input of pid field (#570)
+
+### Fix
+
+- **downloads**: enhance the streaming files mechanism (#580)
+- add validation settings to project number entries (#576)
+- **security**: ports and paths configuration (#574)
+- ensure download files are all within the intended project folder (#572)
+
+### Refactor
+
+- **ui**: standardize the UI showing (#571)
+
+### Perf
+
+- **files_opener**: enhance file handling and add tests for damaged f… (#581)
+- **db**: enhance db engine usage (#579)
+- **db**: gather and commit results at once. (#577)
+
 ## 0.5.1 (2026-11-26)
 
 ### Fix
