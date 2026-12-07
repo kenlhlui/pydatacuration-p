@@ -40,30 +40,33 @@ class FileOpenChecker:
             file_name = get_file_name_from_file_list_metadata(file)
             file_rel_path = get_file_rel_path_from_file_list_metadata(file, file_name)
             file_list.append(file_rel_path)
+        # Each file's path in the results, and its path on disk.
+        files = [(file_rel_path, Path(self.directory_manager.files_dir, file_rel_path)) for file_rel_path in file_list]
 
-        # Unzip the files and append the unzipped files to the file_list
+        # Unzip the files and append the unzipped files to the files to check
         zip_file_extensions = {'.tar', '.tar.gz', '.tar.bz2', '.tar.xz', '.gz', '.bz2', '.xz', '.7z', '.zip'}
         if self.check_zip:
-            for file_rel_path in file_list[:]:  # Iterate over a copy of the list
+            for file_rel_path in file_list:
                 if file_rel_path.suffix in zip_file_extensions:
                     # Upper case the suffix and remove the leading dot
+                    output_dir = Path(
+                        self.directory_manager.files_dir,
+                        '__UNZIPED_FILES__',
+                        f'{file_rel_path.stem}_{file_rel_path.suffix[1:].upper()}',
+                    )
                     extracted_file_rel_paths = Unzipper(
                         zip_file=Path(self.directory_manager.files_dir, file_rel_path),
-                        output_dir=Path(
-                            self.directory_manager.files_dir,
-                            '__UNZIPED_FILES__',
-                            f'{file_rel_path.stem}_{file_rel_path.suffix[1:].upper()}',
-                        ),
+                        output_dir=output_dir,
                     ).main()
-                    file_list.extend(extracted_file_rel_paths)
+                    # The extracted paths are relative to output_dir, not to the files directory.
+                    files.extend((rel_path, output_dir / rel_path) for rel_path in extracted_file_rel_paths)
         # Only show the message if there's zip file(s) in the dataset
         elif not self.check_zip and any(file_rel_path.suffix in zip_file_extensions for file_rel_path in file_list):
             logger.info(
                 'Skipping the unzipping of zip file(s). The zip file(s) and the content inside will not be checked.'
             )  # noqa: E501
 
-        for file_rel_path in file_list:
-            file_abs_path = Path(self.directory_manager.files_dir, file_rel_path)
+        for file_rel_path, file_abs_path in files:
             # Pass if the file is a zip file
             if file_rel_path.suffix not in zip_file_extensions:
                 result, *_ = self.files_opener(file_abs_path).open_file()
