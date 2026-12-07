@@ -30,6 +30,38 @@ class FileOpenChecker:
         self.check_result_writer = check_result_writer
         self.files_opener = FilesOpener
 
+    def _extract_archives(self, archives: list[Path]) -> tuple[list[tuple[Path, Path]], list[str]]:
+        """Extract the archives into the __UNZIPED_FILES__ folder.
+
+        Args:
+            archives (list[Path]): The archives' paths, relative to the files directory.
+
+        Returns:
+            tuple: Each extracted file's path in the results and its path on disk, and the archives that cannot be
+                opened.
+        """
+        extracted_files = []
+        damaged_archives = []
+        for file_rel_path in archives:
+            # Upper case the suffix and remove the leading dot
+            output_dir = Path(
+                self.directory_manager.files_dir,
+                '__UNZIPED_FILES__',
+                f'{file_rel_path.stem}_{file_rel_path.suffix[1:].upper()}',
+            )
+            try:
+                extracted_file_rel_paths = Unzipper(
+                    zip_file=Path(self.directory_manager.files_dir, file_rel_path),
+                    output_dir=output_dir,
+                ).main()
+            except Exception as e:  # A damaged archive, or one with unsafe paths, cannot be opened.
+                logger.error(f'Error extracting {file_rel_path}: {e}')
+                damaged_archives.append(str(file_rel_path))
+                continue
+            # The extracted paths are relative to output_dir, not to the files directory.
+            extracted_files.extend((rel_path, output_dir / rel_path) for rel_path in extracted_file_rel_paths)
+        return extracted_files, damaged_archives
+
     def check_file_open(self) -> None:
         """Check if the file can be opened."""
         file_list = []
@@ -46,20 +78,11 @@ class FileOpenChecker:
         # Unzip the files and append the unzipped files to the files to check
         zip_file_extensions = {'.tar', '.tar.gz', '.tar.bz2', '.tar.xz', '.gz', '.bz2', '.xz', '.7z', '.zip'}
         if self.check_zip:
-            for file_rel_path in file_list:
-                if file_rel_path.suffix in zip_file_extensions:
-                    # Upper case the suffix and remove the leading dot
-                    output_dir = Path(
-                        self.directory_manager.files_dir,
-                        '__UNZIPED_FILES__',
-                        f'{file_rel_path.stem}_{file_rel_path.suffix[1:].upper()}',
-                    )
-                    extracted_file_rel_paths = Unzipper(
-                        zip_file=Path(self.directory_manager.files_dir, file_rel_path),
-                        output_dir=output_dir,
-                    ).main()
-                    # The extracted paths are relative to output_dir, not to the files directory.
-                    files.extend((rel_path, output_dir / rel_path) for rel_path in extracted_file_rel_paths)
+            extracted_files, damaged_archives = self._extract_archives(
+                [file_rel_path for file_rel_path in file_list if file_rel_path.suffix in zip_file_extensions]
+            )
+            files.extend(extracted_files)
+            inaccessible_files.extend(damaged_archives)
         # Only show the message if there's zip file(s) in the dataset
         elif not self.check_zip and any(file_rel_path.suffix in zip_file_extensions for file_rel_path in file_list):
             logger.info(

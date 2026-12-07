@@ -33,19 +33,19 @@ class Unzipper:
         """Extract tar files and compressed files."""
         name = self.zip_file.name
 
-        # Handle tar archives
+        # Handle tar archives. filter='data' refuses members that would land outside output_dir, such as '../x'.
         if name.endswith('.tar'):
             with tarfile.open(self.zip_file, 'r') as tar_ref:
-                tar_ref.extractall(path=self.output_dir)
+                tar_ref.extractall(path=self.output_dir, filter='data')
         elif name.endswith(('.tar.gz', '.tgz')):
             with tarfile.open(self.zip_file, 'r:gz') as tar_ref:
-                tar_ref.extractall(path=self.output_dir)
+                tar_ref.extractall(path=self.output_dir, filter='data')
         elif name.endswith(('.tar.bz2', '.tbz2')):
             with tarfile.open(self.zip_file, 'r:bz2') as tar_ref:
-                tar_ref.extractall(path=self.output_dir)
+                tar_ref.extractall(path=self.output_dir, filter='data')
         elif name.endswith(('.tar.xz', '.txz')):
             with tarfile.open(self.zip_file, 'r:xz') as tar_ref:
-                tar_ref.extractall(path=self.output_dir)
+                tar_ref.extractall(path=self.output_dir, filter='data')
         # Handle single compressed files
         elif name.endswith('.gz'):
             output_file = self.output_dir / self.zip_file.stem
