@@ -33,11 +33,37 @@ def _item(item_id: str, **fields: Any) -> Checklist:
 
 
 @pytest.fixture
-def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DatabaseBackend:
+def automated_check_ids() -> list[str]:
+    """Item 1.0's automated check IDs; override with parametrize."""
+    return ['probe_check']
+
+
+@pytest.fixture
+def check_results() -> list[CheckResult]:
+    """The stored check results; override with parametrize."""
+    return [
+        CheckResult(
+            project_number=PROJECT,
+            check_id='probe_check',
+            check_name='Probe check',
+            description='',
+            unit='',
+            results=['probe-result.txt'],
+        )
+    ]
+
+
+@pytest.fixture
+def db(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    automated_check_ids: list[str],
+    check_results: list[CheckResult],
+) -> DatabaseBackend:
     """Create a project with 3 checklist items.
 
-    1.0 has a comment, 1:30 spent and an automated check with a stored result;
-    1.1 has a whitespace-only comment and 0:00 spent; 1.2 has nothing.
+    1.0 has a comment, 1:30 spent and the automated checks; 1.1 has a whitespace-only comment and 0:00 spent;
+    1.2 has nothing.
     """
     monkeypatch.setenv('DB_TYPE', 'duckdb')
     db_file = tmp_path / 'db.duckdb'
@@ -60,22 +86,13 @@ def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DatabaseBackend:
             status='Pass',
             comments='done',
             time_spent=timedelta(minutes=1, seconds=30),
-            automated_check_ids=['probe_check'],
+            automated_check_ids=automated_check_ids,
         ),
         _item('1.1', status='Follow-up', comments='  \n', time_spent=timedelta(0)),
         _item('1.2'),
+        *check_results,
     ):
         setup.merge_records_to_table(item)
-    setup.merge_records_to_table(
-        CheckResult(
-            project_number=PROJECT,
-            check_id='probe_check',
-            check_name='Probe check',
-            description='',
-            unit='',
-            results=['probe-result.txt'],
-        )
-    )
     return get_database(db_file=db_file, project_number=PROJECT)
 
 
@@ -129,6 +146,21 @@ async def test_page_load_should_not_query_check_results_per_item(reads: Counter[
 async def test_page_should_show_stored_check_results() -> None:
     async with open_checklist_page() as user:
         await user.should_see('probe-result.txt')
+
+
+@pytest.mark.usefixtures('reads')
+@pytest.mark.parametrize('check_results', [[]])
+async def test_page_should_open_when_no_check_results_are_stored() -> None:
+    async with open_checklist_page() as user:
+        await user.should_see('No automated checks configured')
+
+
+@pytest.mark.usefixtures('reads')
+@pytest.mark.parametrize('automated_check_ids', [['probe_check', 'probe_check']])
+async def test_page_should_show_repeated_check_once() -> None:
+    async with open_checklist_page() as user:
+        await user.should_see('probe-result.txt')
+        assert len(user.find(content='probe-result.txt').elements) == 1
 
 
 async def test_dashboard_refresh_should_read_checklist_once(reads: Counter[str]) -> None:

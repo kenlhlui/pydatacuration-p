@@ -343,7 +343,10 @@ async def render_checklist_table(  # noqa: PLR0913, PLR0912, PLR0915, C901, PLR0
     if helpers is None:
         helpers = NiceGUIHelper(db_instance, project_number)
 
-    check_results_by_id = {result['check_id']: result for result in check_results['check_results']}
+    # With no stored results, read_check_results returns one placeholder row without a check_id
+    check_results_by_id = {
+        result['check_id']: result for result in check_results['check_results'] if result.get('check_id')
+    }
 
     with (
         ui.element('div').classes('pdc-table-container'),
@@ -416,9 +419,10 @@ async def render_checklist_table(  # noqa: PLR0913, PLR0912, PLR0915, C901, PLR0
                                 checks_info = []
 
                                 if automated_check_ids:
+                                    # dict.fromkeys drops repeated IDs and keeps the configured order
                                     checks_info = [
                                         check_results_by_id[check_id]
-                                        for check_id in automated_check_ids
+                                        for check_id in dict.fromkeys(automated_check_ids)
                                         if check_id in check_results_by_id
                                     ]
 

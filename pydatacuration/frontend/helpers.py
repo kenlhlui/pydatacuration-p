@@ -147,6 +147,9 @@ class NiceGUIHelper:  # noqa: PLR0904
     def _get_time_spent_input_count(self, items: list[Checklist]) -> str:
         """Get count of checklist items that have time spent input.
 
+        Args:
+            items (list[Checklist]): Items from get_checklist_items, whose time_spent is an 'M:SS' string.
+
         Return:
             str: A string in the format "X/Y" where X is the count of items with time spent input and Y is the total number of items.
 
@@ -158,7 +161,14 @@ class NiceGUIHelper:  # noqa: PLR0904
         return counter
 
     def get_total_time_str(self, items: list[Checklist]) -> str:
-        """Return total time spent across all checklist items as H:MM string."""
+        """Return total time spent across all checklist items as HH:MM:SS string.
+
+        Args:
+            items (list[Checklist]): Items from get_checklist_items, whose time_spent is an 'M:SS' string.
+
+        Returns:
+            str: Total time spent across all items in HH:MM:SS format.
+        """
         total_seconds = 0
         for item in items:
             if item.time_spent:
@@ -458,7 +468,8 @@ def create_checklist_select(res_dir: Path, current_value: str, on_change=None) -
 
     # Create select without internal label - display capitalized but use lowercase values
     select = (
-        ui.select(
+        ui
+        .select(
             options=checklist_options(res_dir),
             value=current_value,
             validation=lambda v: None if v else t('setup.select_checklist'),
