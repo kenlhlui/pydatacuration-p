@@ -20,7 +20,6 @@ from sqlmodel import Session
 from sqlmodel import SQLModel
 from sqlmodel import col
 from sqlmodel import create_engine
-from sqlmodel import func
 from sqlmodel import inspect
 from sqlmodel import select
 
@@ -475,74 +474,3 @@ class DatabaseBackend(ABC):  # noqa: PLR0904
                     logger.debug(f'Updated project_metadata timestamps for project {self.project_number}')
         except Exception as e:
             logger.error(f'Error updating project_metadata timestamps: {e}')
-
-    def get_status_count(self) -> dict[str | None, int]:
-        """Get the count of checklist items by status.
-
-        Args:
-            sqlmodel (type[SQLModel]): The SQLModel class representing the table.
-
-        Returns:
-            int: The number of rows in the table.
-        """
-        # FIXME: move this business logic to new module
-        try:
-            with self.get_connection() as (session, _engine):
-                status_counts = dict(
-                    session.exec(
-                        select(Checklist.status, func.count(col(Checklist.id)))
-                        .where(Checklist.project_number == self._require_project_number())
-                        .group_by(col(Checklist.status))
-                    ).all()
-                )
-                if status_counts:
-                    logger.debug(f'Status counts: {status_counts}')
-                    return status_counts
-        except Exception as e:
-            logger.error(f'Error getting status count: {e}')
-        return {}
-
-    def get_time_spent_input_count(self) -> int:
-        """Get how many time_spent inputs have been entered.
-
-        Args:
-            sqlmodel (type[SQLModel]): The SQLModel class representing the table.
-
-        Returns:
-            int: The number of rows with time_spent values.
-        """
-        # FIXME: move this business logic to new module
-        try:
-            with self.get_connection() as (session, _engine):
-                count = session.exec(
-                    select(func.count(col(Checklist.time_spent))).where(
-                        Checklist.project_number == self._require_project_number(),
-                        col(Checklist.time_spent).is_not(None),
-                    )
-                ).one()
-                logger.debug(f'Time spent input count: {count}')
-                return count
-        except Exception as e:
-            logger.error(f'Error getting time spent input count: {e}')
-            return 0
-
-    def get_comment_input_count(self) -> int:
-        """Get how many comment inputs have been entered.
-
-        Returns:
-            int: The number of rows with comments.
-        """
-        # FIXME: move this business logic to new module
-        try:
-            with self.get_connection() as (session, _engine):
-                count = session.exec(
-                    select(func.count()).where(
-                        Checklist.project_number == self._require_project_number(),
-                        col(Checklist.comments).is_not(None),
-                        func.trim(col(Checklist.comments)) != '',  # noqa: PLC1901
-                    )
-                ).one()
-                return count
-        except Exception as e:
-            logger.error(f'Error getting comment input count: {e}')
-            return 0

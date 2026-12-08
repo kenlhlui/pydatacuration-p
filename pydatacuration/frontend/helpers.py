@@ -2,6 +2,7 @@
 
 import re
 import time
+from collections import Counter
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
@@ -101,9 +102,9 @@ class NiceGUIHelper:  # noqa: PLR0904
         else:
             notify(t('checklist.time_format_invalid'), kind='error')
 
-    def render_status_progress(self, color_map: dict[str, str] | None = None) -> None:
+    def render_status_progress(self, items: list[Checklist], color_map: dict[str, str] | None = None) -> None:
         """Render circular progress indicators for each status count."""
-        status_counts = self.db.get_status_count()
+        status_counts = Counter(item.status for item in items)
         total = sum(status_counts.values())
 
         # Reorder status_counts to match the order of StatusOptions model fields (None = 'No Status' last),
@@ -133,32 +134,41 @@ class NiceGUIHelper:  # noqa: PLR0904
 
                 ui.label(f'{label} ({value}%)').classes('text-sm text-center')
 
-    def render_comment_input_counter(self) -> None:
+    def render_comment_input_counter(self, items: list[Checklist]) -> None:
         """Render comment input counter."""
-        comment_input_count = self.db.get_comment_input_count()
-        total_items = len(self.get_checklist_items())
+        comment_input_count = sum(1 for item in items if item.comments and item.comments.strip())
+        total_items = len(items)
         comment_input_counter = f'{comment_input_count}/{total_items}' if total_items > 0 else '0/0'
         with ui.column().classes('flex-1 items-center gap-1'):
             with ui.element('div').classes('flex items-center justify-center').style('height: 120px'):
                 ui.label(f'{comment_input_counter}').classes('text-5xl font-bold text-center w-full')
             ui.label(t('checklist.items_with_comments')).classes('text-sm text-center')
 
-    def _get_time_spent_input_count(self) -> str:
+    def _get_time_spent_input_count(self, items: list[Checklist]) -> str:
         """Get count of checklist items that have time spent input.
+
+        Args:
+            items (list[Checklist]): Items from get_checklist_items, whose time_spent is an 'M:SS' string.
 
         Return:
             str: A string in the format "X/Y" where X is the count of items with time spent input and Y is the total number of items.
 
         """  # noqa: E501
-        time_spent_count = self.db.get_time_spent_input_count()
-        items = self.get_checklist_items()
+        # get_checklist_items turns no time into '' and 0 seconds into '0:00', which still counts
+        time_spent_count = sum(1 for item in items if item.time_spent)
 
         counter = f'{time_spent_count}/{len(items)}' if items else '0/0'
         return counter
 
-    def get_total_time_str(self) -> str:
-        """Return total time spent across all checklist items as H:MM string."""
-        items = self.get_checklist_items()
+    def get_total_time_str(self, items: list[Checklist]) -> str:
+        """Return total time spent across all checklist items as HH:MM:SS string.
+
+        Args:
+            items (list[Checklist]): Items from get_checklist_items, whose time_spent is an 'M:SS' string.
+
+        Returns:
+            str: Total time spent across all items in HH:MM:SS format.
+        """
         total_seconds = 0
         for item in items:
             if item.time_spent:
@@ -458,7 +468,8 @@ def create_checklist_select(res_dir: Path, current_value: str, on_change=None) -
 
     # Create select without internal label - display capitalized but use lowercase values
     select = (
-        ui.select(
+        ui
+        .select(
             options=checklist_options(res_dir),
             value=current_value,
             validation=lambda v: None if v else t('setup.select_checklist'),

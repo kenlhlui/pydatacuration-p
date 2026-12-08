@@ -78,7 +78,6 @@ def test_reads_are_scoped(db_file: Path) -> None:
     assert db.read_project_metadata_record()['project_number'] == 'P-1'
     assert checklist_metadata['name'] == 'P-1'
     assert [item.id for item in db.read_checklist()] == ['1.0', '1.1']
-    assert db.get_status_count() == {'TBD': 2}
     assert [r['check_name'] for r in db.read_check_results()['check_results']] == ['P-1']
     assert check_result['results'] == ['P-1']
     assert [r['results'] for r in db.read_with_in_filter(CheckResult, 'check_id', ['c1'])] == [['P-1']]
@@ -90,12 +89,11 @@ def test_update_checklist_item_only_touches_own_project(db_file: Path) -> None:
 
     assert p1.update_checklist_item('1.0', status='P', comments='done', time_spent=timedelta(minutes=2))
 
-    assert p1.get_status_count() == {'P': 1, 'TBD': 1}
-    assert p1.get_comment_input_count() == 1
-    assert p1.get_time_spent_input_count() == 1
-    assert p2.get_status_count() == {'TBD': 3}
-    assert p2.get_comment_input_count() == 0
-    assert p2.get_time_spent_input_count() == 0
+    assert [(item.status, item.comments, item.time_spent) for item in p1.read_checklist()] == [
+        ('P', 'done', timedelta(minutes=2)),
+        ('TBD', None, None),
+    ]
+    assert [(item.status, item.comments, item.time_spent) for item in p2.read_checklist()] == [('TBD', None, None)] * 3
 
 
 def test_delete_project(db_file: Path) -> None:
