@@ -206,6 +206,7 @@ checklist:
 
     priority: "required"
     section: "5. Sensitive Data and Intellectual Property (IP)"
+    automated_check_ids: ["termsOfAccess"]
     curator_check_item: |
       - Restricted files status 
       - Terms of Access for Restricted files field

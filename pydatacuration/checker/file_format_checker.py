@@ -26,7 +26,7 @@ class FileFormatChecker:
         self.file_list_metadata = get_file_list_metadata(ds_metadata)
         self.check_result_writer = check_result_writer
         self.directory_manager = directory_manager
-        self.common_file_format_tuple = self._read_common_file_format(res_dir)
+        self.res_dir = res_dir
 
     @staticmethod
     def _check_file_preferred_format(file: str, preferred_file_formats_config: str) -> tuple:
@@ -99,12 +99,14 @@ class FileFormatChecker:
 
         logger.debug('Starting check for common file formats.')
 
-        if self.common_file_format_tuple:
+        # Read here, not in __init__, so a configuration error fails only a curation that selects this check
+        common_file_format_tuple = self._read_common_file_format(self.res_dir)
+        if common_file_format_tuple:
             for file in self.file_list_metadata:
                 file_name = get_file_name_from_file_list_metadata(file)
                 file_rel_path = get_file_rel_path_from_file_list_metadata(file, file_name)
                 file_ext = file_rel_path.suffix
-                if file_ext.startswith('.') and file_ext not in self.common_file_format_tuple:
+                if file_ext.startswith('.') and file_ext not in common_file_format_tuple:
                     file_abs_path = Path(self.directory_manager.files_dir, file_rel_path)
                     logger.info(f'File is not a common file format: {file_abs_path}')
                     uncommon_format_files.append(file_rel_path.as_posix())

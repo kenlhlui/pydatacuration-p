@@ -79,6 +79,18 @@ def get_checklist_content(checklist_filename: str, res_dir: Path) -> ChecklistYA
         return validate_checklist_yaml_content(f.read())
 
 
+def get_automated_check_ids(checklist: ChecklistYAML) -> set[str]:
+    """Return the IDs of the automated checks the checklist's items select.
+
+    Args:
+        checklist (ChecklistYAML): The validated checklist content.
+
+    Returns:
+        set[str]: The automated check IDs of all its items.
+    """
+    return {check_id for item in checklist.checklist for check_id in item.automated_check_ids or []}
+
+
 def discover_checklist_files(res_dir: Path) -> dict[str, str]:
     """Discover available checklist files in the res directory.
 

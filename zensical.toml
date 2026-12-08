@@ -18,8 +18,9 @@ nav = [
   ] },
   { "Configuration" = [
     { "App settings" = "app_settings/README.md" },
-    { "Custom status options" = "custom_status_options/README.md" },
     { "Checklist" = "checklist/README.md" },
+    { "Custom status options" = "custom_status_options/README.md" },
+    { "Spelling exclusions" = "spellcheck_exclusions/README.md" },
   ] },
   { "U of T user guide" = [
     { "Overview" = "uoft_guide/README.md" },

@@ -3,18 +3,27 @@
 import re
 from pathlib import Path
 
+from loguru import logger
 from spellchecker import SpellChecker
 
 
 class SpellCheckerCustomized:
     """A class for spell checking and cleaning text."""
 
-    def __init__(self) -> None:
-        """Initialize the SpellCheckerCustomized class."""
+    def __init__(self, res_dir: Path) -> None:
+        """Initialize the SpellCheckerCustomized class.
+
+        Args:
+            res_dir (Path): The resources directory. Its spellcheck_exclusions.txt, if it has one, lists the words not
+                to flag.
+        """
         self.spell = SpellChecker()
-        self.spell.word_frequency.load_text_file(
-            str(Path('res', 'spellcheck_exclusions.txt'))
-        )  # Load the list of words to exclude from the spell check.
+        exclusions_path = Path(res_dir, 'spellcheck_exclusions.txt')
+        # Without the list, the check still runs: it only flags more words
+        if exclusions_path.is_file():
+            self.spell.word_frequency.load_text_file(str(exclusions_path))
+        else:
+            logger.warning(f'{exclusions_path} not found. Checking spelling without excluded words.')
 
     # TODO: Add a function/amend clean_text function to remove the html tags, if appeared.
     # TODO: Error handling if the input is not a string/list.

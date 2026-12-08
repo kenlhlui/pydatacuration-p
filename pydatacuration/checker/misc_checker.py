@@ -1,6 +1,8 @@
 """Misc checker for checks that do not fit into other categories."""
 
 # Write to db module
+from pathlib import Path
+
 from loguru import logger
 
 from pydatacuration.checker.check_result_writer import CheckResultWriter
@@ -16,7 +18,11 @@ class MiscChecker:
     """Misc checker for checks that do not fit into other categories."""
 
     def __init__(
-        self, ds_metadata: dict, check_result_writer: CheckResultWriter, dataverse_client_instance: DataverseClient
+        self,
+        ds_metadata: dict,
+        check_result_writer: CheckResultWriter,
+        dataverse_client_instance: DataverseClient,
+        res_dir: Path,
     ) -> None:
         """Initialize the MiscChecker class."""
         self.ds_metadata = ds_metadata
@@ -27,8 +33,8 @@ class MiscChecker:
         # API calls service
         self.dataverse_client = dataverse_client_instance
 
-        # Spell checker instance
-        self.spell_checker = SpellCheckerCustomized()
+        # The resources directory, which holds the spell check exclusions
+        self.res_dir = res_dir
 
     def check_depositor_record(self, collection_alias: str | None = None) -> None:
         """Check if the depositor has deposited data in the dataverse collection.
@@ -72,13 +78,16 @@ class MiscChecker:
         """Check for spelling mistakes in the metadata."""
         potential_typos = []
 
+        # Built here, not in __init__, so the exclusions are read only when the checklist selects this check
+        spell_checker = SpellCheckerCustomized(self.res_dir)
+
         field_list = ['title', 'subtitle', 'alternativeTitle', 'dsDescription.dsDescriptionValue', 'notesText']
 
         for field in field_list:
             return_value, field_exists = get_metadata_cm_field(self.ds_metadata, field)
 
             if field_exists:
-                typos = self.spell_checker.check_spelling(return_value[0])
+                typos = spell_checker.check_spelling(return_value[0])
                 if typos:
                     typo_messages = {f'{field}: `{item}`' for item in typos}
                     for message in typo_messages:
