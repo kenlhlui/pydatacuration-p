@@ -79,16 +79,21 @@ class Checker:
             directory_manager=self.directory_manager,
         )
 
-    def _checks_by_id(self) -> dict[str, Callable[[], None]]:
-        """Return each check ID, in the order the checks run, with the check that writes its result."""
+    def _checks_by_id(self, check_ids: set[str]) -> dict[str, Callable[[], None]]:
+        """Return each check ID, in the order the checks run, with the check that writes its result.
+
+        Args:
+            check_ids (set[str]): The IDs of the checks the checklist selects, for a check that writes two results.
+        """
+        # One scan finds both results, and writes those selected
+        file_open_check = partial(self.file_open_checker.check_file_open, check_ids=check_ids)
         return {
             'filename_special_chars': self.file_name_checker.check_file_name_with_special_char,
             'missing_file_extensions': self.file_name_checker.check_file_missing_extension,
             'readme_files': self.file_name_checker.check_readme_file,
             'uncommon_file_formats': self.file_format_checker.check_common_file_format,
-            # One check writes both results
-            'file_openability': self.file_open_checker.check_file_open,
-            'unsupported_files': self.file_open_checker.check_file_open,
+            'file_openability': file_open_check,
+            'unsupported_files': file_open_check,
             'termsOfUse': self.metadata_checker.check_terms_of_use,
             'termsOfAccess': self.metadata_checker.check_terms_of_access,
             'keywords_existence': self.metadata_checker.check_keywords,
@@ -115,7 +120,7 @@ class Checker:
         """
         logger.info('Running the checks...')
 
-        checks_by_id = self._checks_by_id()
+        checks_by_id = self._checks_by_id(check_ids)
         if unknown_check_ids := check_ids - checks_by_id.keys():
             logger.warning(f'No automated check exists for these IDs in the checklist: {sorted(unknown_check_ids)}')
 

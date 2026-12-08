@@ -7,7 +7,6 @@ from unittest.mock import call
 import pytest
 from loguru import logger
 
-from pydatacuration.checker.checker import Checker
 from pydatacuration.checklist.checklist_model import ChecklistYAML
 from pydatacuration.checklist.utils import get_automated_check_ids
 from pydatacuration.checklist.utils import get_checklist_content
@@ -27,24 +26,6 @@ def warnings():
     sink_id = logger.add(messages.append, format='{message}', level='WARNING')
     yield messages
     logger.remove(sink_id)
-
-
-def _mocked_checker() -> tuple[Checker, MagicMock]:
-    """Return a Checker whose sub-checkers and result writer are mocks, and the mock that records their calls."""
-    checker = object.__new__(Checker)  # Skip __init__: the sub-checkers are replaced by mocks.
-    recorder = MagicMock()
-    for name in (
-        'file_name_checker',
-        'file_format_checker',
-        'file_open_checker',
-        'metadata_checker',
-        'file_access_checker',
-        'misc_checker',
-        'check_result_writer',
-    ):
-        setattr(checker, name, getattr(recorder, name))
-    checker.collection_alias = 'my-collection'
-    return checker, recorder
 
 
 def _check_calls(recorder: MagicMock) -> list:
@@ -75,9 +56,9 @@ def _checklist(*automated_check_ids: list[str] | None) -> ChecklistYAML:
     )
 
 
-def test_run_checks_should_run_only_the_selected_check():
+def test_run_checks_should_run_only_the_selected_check(mocked_checker):
     # Arrange
-    checker, recorder = _mocked_checker()
+    checker, recorder = mocked_checker
 
     # Act
     checker.run_checks({'license'})
@@ -86,20 +67,34 @@ def test_run_checks_should_run_only_the_selected_check():
     assert _check_calls(recorder) == [call.metadata_checker.check_license()]
 
 
-def test_run_checks_should_run_a_check_that_writes_two_results_once():
+def test_run_checks_should_run_a_check_that_writes_two_results_once(mocked_checker):
     # Arrange
-    checker, recorder = _mocked_checker()
+    checker, recorder = mocked_checker
 
     # Act
     checker.run_checks({'file_openability', 'unsupported_files'})
 
     # Assert
-    assert _check_calls(recorder) == [call.file_open_checker.check_file_open()]
+    assert _check_calls(recorder) == [
+        call.file_open_checker.check_file_open(check_ids={'file_openability', 'unsupported_files'})
+    ]
 
 
-def test_run_checks_should_run_selected_checks_in_the_usual_order():
+@pytest.mark.parametrize('check_id', ['file_openability', 'unsupported_files'])
+def test_run_checks_should_pass_the_file_open_check_only_its_selected_result(check_id, mocked_checker):
     # Arrange
-    checker, recorder = _mocked_checker()
+    checker, recorder = mocked_checker
+
+    # Act
+    checker.run_checks({check_id})
+
+    # Assert
+    assert _check_calls(recorder) == [call.file_open_checker.check_file_open(check_ids={check_id})]
+
+
+def test_run_checks_should_run_selected_checks_in_the_usual_order(mocked_checker):
+    # Arrange
+    checker, recorder = mocked_checker
 
     # Act
     checker.run_checks({'potential_typos', 'readme_files'})
@@ -108,9 +103,9 @@ def test_run_checks_should_run_selected_checks_in_the_usual_order():
     assert _check_calls(recorder) == [call.file_name_checker.check_readme_file(), call.misc_checker.check_spelling()]
 
 
-def test_run_checks_should_pass_the_collection_alias_to_the_depositor_check():
+def test_run_checks_should_pass_the_collection_alias_to_the_depositor_check(mocked_checker):
     # Arrange
-    checker, recorder = _mocked_checker()
+    checker, recorder = mocked_checker
 
     # Act
     checker.run_checks({'depositor_history'})
@@ -120,9 +115,9 @@ def test_run_checks_should_pass_the_collection_alias_to_the_depositor_check():
 
 
 @pytest.mark.parametrize('check_id', CATALOGUED_CHECK_IDS)
-def test_run_checks_should_run_a_check_for_every_catalogued_check_id(check_id):
+def test_run_checks_should_run_a_check_for_every_catalogued_check_id(check_id, mocked_checker):
     # Arrange
-    checker, recorder = _mocked_checker()
+    checker, recorder = mocked_checker
 
     # Act
     checker.run_checks({check_id})
@@ -131,9 +126,9 @@ def test_run_checks_should_run_a_check_for_every_catalogued_check_id(check_id):
     assert len(_check_calls(recorder)) == 1
 
 
-def test_run_checks_should_only_flush_when_no_check_is_selected():
+def test_run_checks_should_only_flush_when_no_check_is_selected(mocked_checker):
     # Arrange
-    checker, recorder = _mocked_checker()
+    checker, recorder = mocked_checker
 
     # Act
     checker.run_checks(set())
@@ -142,9 +137,9 @@ def test_run_checks_should_only_flush_when_no_check_is_selected():
     assert recorder.mock_calls == [call.check_result_writer.flush()]
 
 
-def test_run_checks_should_skip_an_unknown_check_id():
+def test_run_checks_should_skip_an_unknown_check_id(mocked_checker):
     # Arrange
-    checker, recorder = _mocked_checker()
+    checker, recorder = mocked_checker
 
     # Act
     checker.run_checks({'not_a_check'})
@@ -153,9 +148,9 @@ def test_run_checks_should_skip_an_unknown_check_id():
     assert recorder.mock_calls == [call.check_result_writer.flush()]
 
 
-def test_run_checks_should_warn_about_an_unknown_check_id(warnings):
+def test_run_checks_should_warn_about_an_unknown_check_id(warnings, mocked_checker):
     # Arrange
-    checker, _ = _mocked_checker()
+    checker, _ = mocked_checker
 
     # Act
     checker.run_checks({'not_a_check'})

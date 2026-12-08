@@ -148,39 +148,20 @@ def test_check_result_writer_flush_should_commit_once(db: DatabaseBackend, commi
     assert len(commits) == 1
 
 
-def _run_checks_with_mocked_checkers() -> MagicMock:
-    """Run Checker.run_checks() with every sub-checker and the result writer replaced by mocks.
-
-    Returns:
-        MagicMock: The parent mock; its mock_calls hold the calls to all of them, in order.
-    """
-    checker = object.__new__(Checker)  # Skip __init__: the sub-checkers are replaced by mocks.
-    recorder = MagicMock()
-    for name in (
-        'file_name_checker',
-        'file_format_checker',
-        'file_open_checker',
-        'metadata_checker',
-        'file_access_checker',
-        'misc_checker',
-        'check_result_writer',
-    ):
-        setattr(checker, name, getattr(recorder, name))
-    checker.collection_alias = None
-    checker.run_checks({'license', 'potential_typos'})
-    return recorder
-
-
-def test_run_checks_should_flush_results_exactly_once() -> None:
+def test_run_checks_should_flush_results_exactly_once(mocked_checker: tuple[Checker, MagicMock]) -> None:
     """Test that run_checks() saves the collected results once, not once per check."""
-    recorder = _run_checks_with_mocked_checkers()
+    checker, recorder = mocked_checker
+
+    checker.run_checks({'license', 'potential_typos'})
 
     assert recorder.mock_calls.count(call.check_result_writer.flush()) == 1
 
 
-def test_run_checks_should_flush_results_after_the_last_check() -> None:
+def test_run_checks_should_flush_results_after_the_last_check(mocked_checker: tuple[Checker, MagicMock]) -> None:
     """Test that run_checks() saves the collected results once all the checks have run."""
-    recorder = _run_checks_with_mocked_checkers()
+    checker, recorder = mocked_checker
+
+    checker.run_checks({'license', 'potential_typos'})
 
     assert recorder.mock_calls[-1] == call.check_result_writer.flush()
 

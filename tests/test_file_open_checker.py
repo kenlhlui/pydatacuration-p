@@ -19,6 +19,9 @@ from pydatacuration.checker.services.files_opener import FilesOpener
 
 BROKEN_PNG = b'not a png'
 
+# The results check_file_open writes
+FILE_OPEN_CHECK_IDS = ('file_openability', 'unsupported_files')
+
 
 def _png_bytes() -> bytes:
     buffer = BytesIO()
@@ -41,8 +44,10 @@ def _write_tar(path: Path, mode: str, members: dict[str, bytes]) -> None:
             archive.addfile(member, BytesIO(data))
 
 
-def _check(files_dir: Path, rel_paths: list[str]) -> tuple[dict[str, list[str]], dict[str, bool | None]]:
-    """Run the check on dataset files, given by their paths relative to files_dir.
+def _check(
+    files_dir: Path, rel_paths: list[str], check_ids: frozenset[str] = frozenset(FILE_OPEN_CHECK_IDS)
+) -> tuple[dict[str, list[str]], dict[str, bool | None]]:
+    """Run the check on dataset files, given by their paths relative to files_dir, writing the results of check_ids.
 
     Returns:
         tuple: The results of each check, by check id, and the status of each file the checker opened, by file name.
@@ -67,9 +72,22 @@ def _check(files_dir: Path, rel_paths: list[str]) -> tuple[dict[str, list[str]],
         directory_manager=MagicMock(files_dir=files_dir, extracted_files_dir=files_dir.parent / 'extracted_files'),
     )
     checker.files_opener = RecordingOpener
-    checker.check_file_open()
+    checker.check_file_open(check_ids=check_ids)
 
     return {c.kwargs['check_id']: c.kwargs['results'] for c in writer.write.call_args_list}, opened
+
+
+@pytest.mark.parametrize('check_id', FILE_OPEN_CHECK_IDS)
+def test_should_write_only_the_selected_result(files_dir: Path, check_id: str) -> None:
+    # Arrange
+    (files_dir / 'broken.png').write_bytes(BROKEN_PNG)
+    (files_dir / 'data.est').write_bytes(b'unsupported')
+
+    # Act
+    results, _ = _check(files_dir, ['broken.png', 'data.est'], check_ids=frozenset({check_id}))
+
+    # Assert
+    assert set(results) == {check_id}
 
 
 def _write_truncated_archive(path: Path) -> None:

@@ -1,6 +1,7 @@
 """Class for checking if files in the dataset can be opened."""
 
 import errno
+from collections.abc import Collection
 from pathlib import Path
 
 from loguru import logger
@@ -101,8 +102,13 @@ class FileOpenChecker:
             )
         return extracted_files, damaged_archives
 
-    def check_file_open(self) -> None:
-        """Check if the file can be opened."""
+    def check_file_open(self, check_ids: Collection[str]) -> None:
+        """Check if the files can be opened, and write the results of file_openability and unsupported_files.
+
+        Args:
+            check_ids (Collection[str]): The IDs of the checks the checklist selects. Only the results of those are
+                written, though one scan finds both.
+        """
         file_list = []
         inaccessible_files = []
         unsupported_files = []
@@ -138,12 +144,14 @@ class FileOpenChecker:
                     logger.info(f'File is not a supported file format (not checked by the script): {file_abs_path}')  # noqa: E501
                     unsupported_files.append(file_rel_path.as_posix())
 
-        self.check_result_writer.write(
-            check_id='file_openability',
-            results=inaccessible_files,
-        )
+        if 'file_openability' in check_ids:
+            self.check_result_writer.write(
+                check_id='file_openability',
+                results=inaccessible_files,
+            )
 
-        self.check_result_writer.write(
-            check_id='unsupported_files',
-            results=unsupported_files,
-        )
+        if 'unsupported_files' in check_ids:
+            self.check_result_writer.write(
+                check_id='unsupported_files',
+                results=unsupported_files,
+            )
