@@ -11,6 +11,7 @@ from pydatacuration.backend.services.db_writer import write_checklist_items_to_d
 from pydatacuration.backend.services.db_writer import write_checklist_metadata_to_db
 from pydatacuration.backend.services.db_writer import write_project_metadata_to_db
 from pydatacuration.checker import Checker
+from pydatacuration.checklist.utils import get_automated_check_ids
 from pydatacuration.checklist.utils import get_checklist_content
 from pydatacuration.db import get_database
 from pydatacuration.exceptions import DatasetAccessError
@@ -121,7 +122,7 @@ def check_curation(body: SetupForm, main_dir: Path, res_dir: Path) -> None:
         write_checklist_metadata_to_db(db, checklist_content)
         write_checklist_items_to_db(db, checklist_content)
 
-        checker.run_checks()
+        checker.run_checks(get_automated_check_ids(checklist_content))
         logger.info('Checks completed')
     except Exception as exc:
         db.delete_project(body.project_number)

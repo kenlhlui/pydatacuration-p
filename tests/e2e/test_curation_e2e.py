@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from pydatacuration.checklist.utils import get_automated_check_ids
 from pydatacuration.checklist.utils import get_checklist_content
+from pydatacuration.i18n import load_catalogue
 
 
 pytestmark = pytest.mark.skipif(
@@ -20,33 +22,15 @@ pytestmark = pytest.mark.skipif(
 SAMPLE_FILES_DIR = Path(__file__).parent / 'sample_data' / 'files'
 SAMPLE_FILES = sorted(p.relative_to(SAMPLE_FILES_DIR).as_posix() for p in SAMPLE_FILES_DIR.rglob('*') if p.is_file())
 
-CHECK_IDS = [
-    'authors_missing_affiliation',
-    'authors_missing_identifier',
-    'authors_missing_scheme',
-    'data_sources_entries',
-    'depositor_history',
-    'file_openability',
-    'filename_special_chars',
-    'keywords_existence',
-    'license',
-    'missing_file_extensions',
-    'missing_required_fields',
-    'potential_typos',
-    'readme_files',
-    'related_datasets_entries',
-    'related_publications_entries',
-    'restricted_files',
-    'termsOfAccess',
-    'termsOfUse',
-    'uncommon_file_formats',
-    'unsupported_files',
-]
+# The checklist conftest.py curates with.
+CHECKLIST = get_checklist_content('checklist-high.yaml', Path(__file__).parents[2] / 'res')
 
-# The items of the checklist conftest.py curates with.
-CHECKLIST_ITEM_IDS = [
-    item.id for item in get_checklist_content('checklist-high.yaml', Path(__file__).parents[2] / 'res').checklist
-]
+# The checks that checklist selects, so the only results the run writes.
+CHECK_IDS = sorted(get_automated_check_ids(CHECKLIST))
+
+UNSELECTED_CHECK_IDS = sorted(set(load_catalogue()['checks']) - set(CHECK_IDS))
+
+CHECKLIST_ITEM_IDS = [item.id for item in CHECKLIST.checklist]
 
 BROKEN_FILES = [
     'audio/sample_mp3_audio.corrupted.mp3',
@@ -84,12 +68,21 @@ def test_should_download_every_sample_file(curated_project, rel_path):
 
 
 @pytest.mark.parametrize('check_id', CHECK_IDS)
-def test_should_write_result_for_every_check(curated_project, check_id):
+def test_should_write_result_for_every_selected_check(curated_project, check_id):
     # Arrange
     written_check_ids = curated_project.results.keys()
 
     # Act / Assert
     assert check_id in written_check_ids
+
+
+@pytest.mark.parametrize('check_id', UNSELECTED_CHECK_IDS)
+def test_should_not_write_result_for_check_the_checklist_does_not_select(curated_project, check_id):
+    # Arrange
+    written_check_ids = curated_project.results.keys()
+
+    # Act / Assert
+    assert check_id not in written_check_ids
 
 
 @pytest.mark.parametrize('item_id', CHECKLIST_ITEM_IDS)

@@ -20,7 +20,7 @@ checklist:
       - Confirm whether the listed dataverse collection refers to the same researcher/author
     priority: "info"
     section: "1. Structure of deposit"
-    automated_check_ids: ["author_dataverse_history"]
+    automated_check_ids: ["depositor_history"]
     curator_check_item: "Author metadata, dataverse collection history"
     check_type: "Fully-automated"
   - id: "1.2"
@@ -29,6 +29,8 @@ checklist:
 ```
 
 Check the `pydatacuration/checklist/checklist_model.py` file for the full definition of the expected structure and data types for the checklist YAML file.
+
+A curation runs only the automated checks that the checklist's items list in `automated_check_ids`. The IDs are the keys under `checks` in `pydatacuration/locales/en.yaml`. An ID with no check is skipped, with a warning in the log.
 
 
 ## Prerequisites

@@ -244,10 +244,10 @@ checks:
 
 - **Checkers write only the ID and the results:** `self.check_result_writer.write(check_id='readme_files', results=files)`. The writer stores the name, description and unit from the catalogue alongside them.
 - **The checklist page looks up** the name, description and count line by check ID. For IDs no longer in the catalogue, from projects created by older versions, it shows the stored name and description, and `checklist.results_found` for the count.
-- **To add a check**, add its entry under `checks` with all four fields.
+- **To add a check**, add its entry under `checks` with all four fields, and add its ID to `Checker._checks_by_id` in `pydatacuration/checker/checker.py`. A curation runs the check only when an item of its checklist lists the ID in `automated_check_ids`.
 - **If you rename a check ID**, existing projects keep the old ID and show their stored text.
 
-The unused-message test skips `checks`. Instead, the tests check that the IDs under `checks` match the `check_id=` values in `pydatacuration/checker/`, and that each entry has all four fields.
+The unused-message test skips `checks`. Instead, the tests check that the IDs under `checks` match the `check_id=` values in `pydatacuration/checker/`, that each entry has all four fields, and that `Checker.run_checks` runs a check for each.
 
 ### What Isn't in the Catalogue
 

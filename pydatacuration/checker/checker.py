@@ -1,5 +1,8 @@
 """The checker module provides functions to check the validity of data files and metadata."""
 
+from collections.abc import Callable
+from functools import partial
+
 from loguru import logger
 
 from pydatacuration.backend.models.setup_form import SetupForm
@@ -76,33 +79,48 @@ class Checker:
             directory_manager=self.directory_manager,
         )
 
-    def run_checks(self) -> None:
-        """Run all the checks."""
+    def _checks_by_id(self) -> dict[str, Callable[[], None]]:
+        """Return each check ID, in the order the checks run, with the check that writes its result."""
+        return {
+            'filename_special_chars': self.file_name_checker.check_file_name_with_special_char,
+            'missing_file_extensions': self.file_name_checker.check_file_missing_extension,
+            'readme_files': self.file_name_checker.check_readme_file,
+            'uncommon_file_formats': self.file_format_checker.check_common_file_format,
+            # One check writes both results
+            'file_openability': self.file_open_checker.check_file_open,
+            'unsupported_files': self.file_open_checker.check_file_open,
+            'termsOfUse': self.metadata_checker.check_terms_of_use,
+            'termsOfAccess': self.metadata_checker.check_terms_of_access,
+            'keywords_existence': self.metadata_checker.check_keywords,
+            'license': self.metadata_checker.check_license,
+            'related_publications_entries': self.metadata_checker.check_related_publications,
+            'related_datasets_entries': self.metadata_checker.check_related_datasets,
+            'data_sources_entries': self.metadata_checker.check_data_sources,
+            'missing_required_fields': self.metadata_checker.check_missing_required_fields,
+            'authors_missing_affiliation': self.metadata_checker.check_missing_author_affiliation,
+            'authors_missing_identifier': self.metadata_checker.check_missing_author_identifier,
+            'authors_missing_scheme': self.metadata_checker.check_missing_author_identifier_scheme,
+            'restricted_files': self.file_access_checker.check_restricted_files,
+            'depositor_history': partial(
+                self.misc_checker.check_depositor_record, collection_alias=self.collection_alias
+            ),
+            'potential_typos': self.misc_checker.check_spelling,
+        }
+
+    def run_checks(self, check_ids: set[str]) -> None:
+        """Run the checks the checklist selects.
+
+        Args:
+            check_ids (set[str]): The IDs of the automated checks to run, from the checklist's items.
+        """
         logger.info('Running the checks...')
 
-        self.file_name_checker.check_file_name_with_special_char()
-        self.file_name_checker.check_file_missing_extension()
-        self.file_name_checker.check_readme_file()
+        checks_by_id = self._checks_by_id()
+        if unknown_check_ids := check_ids - checks_by_id.keys():
+            logger.warning(f'No automated check exists for these IDs in the checklist: {sorted(unknown_check_ids)}')
 
-        self.file_format_checker.check_common_file_format()
-
-        self.file_open_checker.check_file_open()
-
-        self.metadata_checker.check_terms_of_use()
-        self.metadata_checker.check_terms_of_access()
-        self.metadata_checker.check_keywords()
-        self.metadata_checker.check_license()
-        self.metadata_checker.check_related_publications()
-        self.metadata_checker.check_related_datasets()
-        self.metadata_checker.check_data_sources()
-
-        self.metadata_checker.check_missing_required_fields()
-        self.metadata_checker.check_missing_author_affiliation()
-        self.metadata_checker.check_missing_author_identifier()
-        self.metadata_checker.check_missing_author_identifier_scheme()
-
-        self.file_access_checker.check_restricted_files()
-        self.misc_checker.check_depositor_record(collection_alias=self.collection_alias)
-        self.misc_checker.check_spelling()
+        # dict.fromkeys runs a check that writes two results once, and keeps the order
+        for check in dict.fromkeys(check for check_id, check in checks_by_id.items() if check_id in check_ids):
+            check()
 
         self.check_result_writer.flush()

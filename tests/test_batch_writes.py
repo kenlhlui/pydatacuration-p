@@ -167,7 +167,7 @@ def _run_checks_with_mocked_checkers() -> MagicMock:
     ):
         setattr(checker, name, getattr(recorder, name))
     checker.collection_alias = None
-    checker.run_checks()
+    checker.run_checks({'license', 'potential_typos'})
     return recorder
 
 
