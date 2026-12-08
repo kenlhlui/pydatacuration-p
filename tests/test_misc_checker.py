@@ -31,12 +31,14 @@ def res_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
-def test_should_not_read_spellcheck_exclusions_before_the_check_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    # Arrange: neither the working folder nor the resources directory holds spellcheck_exclusions.txt
-    monkeypatch.chdir(tmp_path)
+def test_should_not_read_spellcheck_exclusions_before_the_check_runs(tmp_path: Path, warnings: list[str]):
+    # Arrange: the resources directory has no spellcheck_exclusions.txt, which check_spelling warns about
 
-    # Act / Assert: a checklist that doesn't select the spelling check can still build the checker
+    # Act
     MiscChecker(_ds_metadata('A title'), MagicMock(), MagicMock(), res_dir=tmp_path)
+
+    # Assert
+    assert warnings == []
 
 
 def test_check_spelling_should_read_spellcheck_exclusions_from_the_resources_directory(res_dir: Path):
@@ -49,3 +51,26 @@ def test_check_spelling_should_read_spellcheck_exclusions_from_the_resources_dir
 
     # Assert
     assert {typo['typo'] for typo in writer.write.call_args.kwargs['results']} == {'zxcvbnmlkj'}
+
+
+def test_check_spelling_should_flag_typos_when_there_is_no_exclusions_file(tmp_path: Path):
+    # Arrange: the resources directory has no spellcheck_exclusions.txt
+    writer = MagicMock()
+    checker = MiscChecker(_ds_metadata('qwertyuiopz'), writer, MagicMock(), res_dir=tmp_path)
+
+    # Act
+    checker.check_spelling()
+
+    # Assert
+    assert {typo['typo'] for typo in writer.write.call_args.kwargs['results']} == {'qwertyuiopz'}
+
+
+def test_check_spelling_should_warn_when_there_is_no_exclusions_file(tmp_path: Path, warnings: list[str]):
+    # Arrange
+    checker = MiscChecker(_ds_metadata('A title'), MagicMock(), MagicMock(), res_dir=tmp_path)
+
+    # Act
+    checker.check_spelling()
+
+    # Assert
+    assert any('spellcheck_exclusions.txt' in message for message in warnings)

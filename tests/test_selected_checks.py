@@ -5,7 +5,6 @@ from unittest.mock import MagicMock
 from unittest.mock import call
 
 import pytest
-from loguru import logger
 
 from pydatacuration.checklist.checklist_model import ChecklistYAML
 from pydatacuration.checklist.utils import get_automated_check_ids
@@ -17,15 +16,6 @@ from pydatacuration.i18n import load_catalogue
 RES_DIR = Path(__file__).parents[1] / 'res'
 
 CATALOGUED_CHECK_IDS = sorted(load_catalogue()['checks'])
-
-
-@pytest.fixture
-def warnings():
-    """Collect the messages logged at WARNING and above while the test runs."""
-    messages = []
-    sink_id = logger.add(messages.append, format='{message}', level='WARNING')
-    yield messages
-    logger.remove(sink_id)
 
 
 def _check_calls(recorder: MagicMock) -> list:

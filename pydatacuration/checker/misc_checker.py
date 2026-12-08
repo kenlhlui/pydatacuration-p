@@ -78,7 +78,7 @@ class MiscChecker:
         """Check for spelling mistakes in the metadata."""
         potential_typos = []
 
-        # Built here, not in __init__, so a missing exclusions file fails only a curation that selects this check
+        # Built here, not in __init__, so the exclusions are read only when the checklist selects this check
         spell_checker = SpellCheckerCustomized(self.res_dir)
 
         field_list = ['title', 'subtitle', 'alternativeTitle', 'dsDescription.dsDescriptionValue', 'notesText']

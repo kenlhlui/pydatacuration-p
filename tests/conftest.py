@@ -1,10 +1,25 @@
 """Fixtures shared by the tests."""
 
+from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import pytest
+from loguru import logger
 
 from pydatacuration.checker.checker import Checker
+
+
+@pytest.fixture
+def warnings() -> Iterator[list[str]]:
+    """Collect the messages logged at WARNING and above while the test runs.
+
+    Yields:
+        list[str]: The messages, in the order they were logged.
+    """
+    messages = []
+    sink_id = logger.add(messages.append, format='{message}', level='WARNING')
+    yield messages
+    logger.remove(sink_id)
 
 
 @pytest.fixture
