@@ -12,7 +12,6 @@ from pydatacuration.backend.models.app_settings import AppSettings
 from pydatacuration.checklist.priority_options import load_priority_options
 from pydatacuration.db import DatabaseBackend
 from pydatacuration.db import get_database
-from pydatacuration.db.sqlmodels import CheckResult
 
 # Import exceptions for error handling
 from pydatacuration.frontend.helpers import NiceGUIHelper
@@ -202,20 +201,25 @@ async def checklist_page(project_number: str, view_only: bool = False) -> None:
             for btn in timer_buttons:
                 btn.set_visibility(not active)
 
+        # Read the checklist once; the dashboard and the table both use it
+        checklist_items = helpers.get_checklist_items()
+
+        checklist_items = sorted(checklist_items, key=lambda item: numeric_id_sort_key(str(item.id)))
+
         # Status and time dashboard with view-only toggle
         @ui.refreshable
-        def status_progress_ui() -> None:
+        def status_progress_ui(items: list) -> None:
             with ui.row().classes('w-full items-end'):
-                helpers.render_status_progress(color_map=status_color_map)
-                helpers.render_comment_input_counter()
+                helpers.render_status_progress(items, color_map=status_color_map)
+                helpers.render_comment_input_counter(items)
                 with ui.column().classes('flex-1 items-center gap-1'):
                     with ui.element('div').classes('flex items-center justify-center').style('height: 120px'):
-                        ui.label(helpers.get_total_time_str()).classes(
+                        ui.label(helpers.get_total_time_str(items)).classes(
                             'text-5xl font-bold text-center w-full tabular-nums'
                         )
-                    ui.label(t('checklist.total_time_spent', counter=helpers._get_time_spent_input_count())).classes(
-                        'text-sm text-center'
-                    )
+                    ui.label(
+                        t('checklist.total_time_spent', counter=helpers._get_time_spent_input_count(items))
+                    ).classes('text-sm text-center')
 
         _btn_ref: list = []
 
@@ -229,7 +233,7 @@ async def checklist_page(project_number: str, view_only: bool = False) -> None:
             )
 
         with form_section(t('checklist.dashboard'), header_slot=_render_toggle_btn):
-            status_progress_ui()
+            status_progress_ui(checklist_items)
 
         toggle_btn = _btn_ref[0]
 
@@ -247,9 +251,6 @@ async def checklist_page(project_number: str, view_only: bool = False) -> None:
         section_header_rows: dict = {}
 
         # Render all rows once — never cleared, so timers are never interrupted
-        checklist_items = helpers.get_checklist_items()
-
-        checklist_items = sorted(checklist_items, key=lambda item: numeric_id_sort_key(str(item.id)))
         await render_checklist_table(
             db,
             checklist_items,
@@ -288,7 +289,8 @@ async def checklist_page(project_number: str, view_only: bool = False) -> None:
         # Set after render — depends on item_rows/section_header_rows closures built during render
         def on_status_change() -> None:
             apply_filters()
-            status_progress_ui.refresh()
+            # refresh() without arguments would reuse the items from the first render
+            status_progress_ui.refresh(helpers.get_checklist_items())
 
         helpers.refresh_callback = on_status_change
         status_filter.on('update:model-value', apply_filters)
@@ -312,7 +314,7 @@ async def checklist_page(project_number: str, view_only: bool = False) -> None:
 async def render_checklist_table(  # noqa: PLR0913, PLR0912, PLR0915, C901, PLR0917
     db_instance: DatabaseBackend,
     checklist_items: list,
-    check_results: dict[str, str],
+    check_results: dict[str, list[dict]],
     project_number: str,
     status_options: list,
     status_color_map: dict[str, str] | None = None,
@@ -328,7 +330,7 @@ async def render_checklist_table(  # noqa: PLR0913, PLR0912, PLR0915, C901, PLR0
     Args:
         db_instance: DatabaseBackend instance
         checklist_items: List of checklist items
-        check_results: Dictionary of check results
+        check_results: Check results, as DatabaseBackend.read_check_results returns them
         project_number: Project number
         status_options: List of available status option labels
         status_color_map: Optional mapping of status label → (bg_color, text_color)
@@ -340,6 +342,8 @@ async def render_checklist_table(  # noqa: PLR0913, PLR0912, PLR0915, C901, PLR0
     """
     if helpers is None:
         helpers = NiceGUIHelper(db_instance, project_number)
+
+    check_results_by_id = {result['check_id']: result for result in check_results['check_results']}
 
     with (
         ui.element('div').classes('pdc-table-container'),
@@ -412,11 +416,11 @@ async def render_checklist_table(  # noqa: PLR0913, PLR0912, PLR0915, C901, PLR0
                                 checks_info = []
 
                                 if automated_check_ids:
-                                    checks_info = db_instance.read_with_in_filter(
-                                        CheckResult,
-                                        'check_id',
-                                        automated_check_ids,
-                                    )
+                                    checks_info = [
+                                        check_results_by_id[check_id]
+                                        for check_id in automated_check_ids
+                                        if check_id in check_results_by_id
+                                    ]
 
                                 # Display Tool Checks header with check names
                                 with ui.element('div').classes('pdc-instructions-header'):
