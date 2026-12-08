@@ -69,6 +69,7 @@ class Checker:
             ds_metadata=ds_metadata,
             check_result_writer=self.check_result_writer,
             dataverse_client_instance=self.dataverse_client,
+            res_dir=self.directory_manager.res_dir_path,
         )
 
         # File format checker
